@@ -1,0 +1,14 @@
+{
+  "index": {
+    "title": "Jaribu · Try thrift on before you buy",
+    "description": "See one-of-one secondhand pieces on you, know their real size, and reserve on WhatsApp."
+  },
+  "shop": {
+    "title": "Shop · Jaribu",
+    "description": "One-of-one secondhand pieces you can try on before you buy."
+  },
+  "item": {
+    "title": "Try it on · Jaribu",
+    "description": "See this piece on you and check the real fit before you reserve."
+  }
+}

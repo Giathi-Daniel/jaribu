@@ -5,3 +5,4 @@ public/assets/
 .vercel/
 .DS_Store
 *.log
+public/*.html
