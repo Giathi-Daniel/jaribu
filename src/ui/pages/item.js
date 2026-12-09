@@ -2,7 +2,7 @@ import { checkFit } from '../../../shared/fit.js';
 import { api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { fmtKES, MEASUREMENT_LABEL, STATUS_LABEL } from '../lib/format.js';
-import { errorState, renderChrome } from '../lib/layout.js';
+import { announce, errorState, renderChrome } from '../lib/layout.js';
 import { createBodyForm, loadBody } from '../views/body.js';
 import { createTryOn } from '../views/tryon.js';
 
@@ -20,7 +20,7 @@ const VERDICT = {
 function media() {
   const { item, result, view } = state;
   const showingResult = result && view === 'result';
-  return h('figure', { class: 'media' },
+  return h('figure', { class: 'media', id: 'media', tabindex: '-1' },
     h('img', { src: showingResult ? result.url : item.imageUrl, alt: showingResult ? `AI preview of you wearing ${item.title}` : item.title }),
     showingResult ? h('figcaption', { class: 'badge-ai' }, result.demo ? 'Demo mode · garment shown' : 'AI-generated preview') : null,
     result
@@ -38,10 +38,10 @@ function sizeCard() {
   const measurements = Object.entries(MEASUREMENT_LABEL).filter(([k]) => item[k]);
   const drift = item.size?.drift;
   return h('section', { class: 'panel' },
-    h('h2', {}, icon('ruler', { stroke: true }), 'Real size'),
+    h('h2', {}, icon('ruler', { stroke: true }), 'Size'),
     h('p', { class: `size-note${drift ? ' size-note--warn' : ''}` }, item.size.note),
+    h('p', { class: 'hint' }, 'Measured flat by the seller.'),
     h('dl', { class: 'measures' }, measurements.map(([k, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, `${item[k]} cm`)))),
-    h('p', { class: 'fineprint' }, 'Measured flat by the seller. Pit to pit is half the chest width.'),
   );
 }
 
@@ -50,18 +50,17 @@ function fitCard(bodyForm) {
   const fit = body ? checkFit(item, body) : null;
   const [label, tone] = VERDICT[fit?.verdict ?? 'unknown'];
   return h('section', { class: 'panel' },
-    h('h2', {}, 'Fit check'),
+    h('h2', {}, 'Your fit'),
     fit && fit.verdict !== 'unknown'
       ? [
-          h('div', { class: `verdict verdict--${tone}` }, h('strong', {}, label), h('span', { class: 'meter', 'aria-label': `Fit score ${fit.score} of 100` }, h('i', { 'data-score': fit.score }))),
+          h('div', { class: `verdict verdict--${tone}` }, h('strong', {}, label), h('span', { class: 'meter', role: 'img', 'aria-label': `Fit score ${fit.score} out of 100` }, h('i', { 'data-score': fit.score }))),
           h('p', {}, fit.details),
-          fit.length ? h('p', { class: 'muted' }, `Length: ${fit.length} (approx.)`) : null,
-          h('button', { type: 'button', class: 'linkish', onClick: () => bodyForm.open() }, 'Edit my measurements'),
+          fit.length ? h('p', { class: 'muted' }, `Length: ${fit.length}`) : null,
+          h('button', { type: 'button', class: 'linkish', onClick: () => bodyForm.open() }, 'Edit measurements'),
         ]
       : [
-          h('p', {}, 'Add your measurements once and every piece tells you how it will fit, using the garment’s real size.'),
+          h('p', { class: 'muted' }, 'Add your measurements once to see if pieces will fit. They stay on your phone.'),
           h('button', { type: 'button', class: 'btn btn--ghost btn--block', onClick: () => bodyForm.open() }, 'Add my measurements'),
-          h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Stays on this phone.'),
         ],
   );
 }
@@ -106,12 +105,16 @@ function render() {
       h('div', { class: 'item__info' },
         h('a', { class: 'eyebrow', href: `/s/${shop.handle}` }, shop.name),
         h('h1', {}, item.title),
-        h('p', { class: 'muted' }, [item.size?.measured ? `Fits like ${item.size.measured}` : null, `${item.condition} condition`].filter(Boolean).join(' · ')),
+        h('p', { class: 'price' }, fmtKES(item.priceKES)),
+        h('p', { class: 'muted' }, [item.size?.measured ? `Fits like ${item.size.measured}` : null, `${item.condition[0].toUpperCase()}${item.condition.slice(1)}`].filter(Boolean).join(' · ')),
         state.error ? h('p', { class: 'alert', role: 'alert' }, state.error) : null,
         available
-          ? h('button', { type: 'button', class: 'btn btn--primary btn--block btn--big', onClick: () => tryOn.open() },
-              icon('camera'), result ? 'Try with another photo' : 'Try it on me',
-            )
+          ? [
+              h('button', { type: 'button', class: 'btn btn--primary btn--block btn--big', 'aria-describedby': 'tryon-hint', onClick: () => tryOn.open() },
+                icon('camera'), result ? 'Try with another photo' : 'Try it on me',
+              ),
+              h('p', { id: 'tryon-hint', class: 'hint' }, 'Upload a photo of yourself and see this piece on you in about a minute.'),
+            ]
           : h('p', { class: 'alert' }, `This piece is ${STATUS_LABEL[item.status].toLowerCase()}.`),
         sizeCard(),
         fitCard(bodyForm),
@@ -131,8 +134,25 @@ api(`items/${encodeURIComponent(id)}`)
     Object.assign(state, { item, shop });
     document.title = `${item.title} · ${shop.name} · Jaribu`;
     renderChrome({ back: { href: `/s/${shop.handle}`, label: shop.name } });
-    tryOn = createTryOn({ item, onResult: (r) => { state.result = r; state.view = 'result'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
-    bodyForm = createBodyForm({ onSave: (b) => { state.body = b; render(); } });
+    tryOn = createTryOn({
+      item,
+      onResult: (r) => {
+        state.result = r;
+        state.view = 'result';
+        render();
+        document.getElementById('media')?.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        announce('Your try-on preview is ready. It shows you wearing the piece.');
+      },
+    });
+    bodyForm = createBodyForm({
+      onSave: (b) => {
+        state.body = b;
+        render();
+        const fit = b ? checkFit(state.item, b) : null;
+        announce(fit && fit.verdict !== 'unknown' ? `Measurements saved. ${fit.summary}` : 'Measurements cleared.');
+      },
+    });
     render();
   })
   .catch((error) => errorState(main, error.status === 404 ? 'This piece is no longer listed.' : error.message));

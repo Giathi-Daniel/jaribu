@@ -26,7 +26,7 @@ async function copy(text, button) {
 function welcome(error) {
   const create = h('form', { class: 'panel form', novalidate: true },
     h('h2', {}, 'Open your shop'),
-    h('p', { class: 'muted' }, 'Free. No account, no password: you get a seller key to keep.'),
+    h('p', { class: 'muted' }, 'Free. No password: you get a seller key instead.'),
     h('label', { class: 'field' }, h('span', {}, 'Shop name'), h('input', { name: 'name', class: 'input', maxlength: 40, required: true, placeholder: 'e.g. Mama Njeri Thrift' })),
     h('label', { class: 'field' }, h('span', {}, 'Shop link'), h('span', { class: 'unit unit--prefix' }, h('span', {}, '/s/'), h('input', { name: 'handle', maxlength: 30, required: true, pattern: '[a-z0-9-]{3,30}' }))),
     h('label', { class: 'field' }, h('span', {}, 'WhatsApp number', h('small', {}, ' · buyers reserve here')), h('input', { name: 'whatsapp', class: 'input', type: 'tel', inputmode: 'tel', required: true, placeholder: '+254 7XX XXX XXX' })),
@@ -75,7 +75,7 @@ function welcome(error) {
     h('section', { class: 'shophead' },
       h('p', { class: 'eyebrow' }, 'Seller studio'),
       h('h1', {}, 'Sell thrift people can try on.'),
-      h('p', { class: 'lead' }, 'List a piece in a minute. Every listing link comes with try-on, a real-size check and one-tap WhatsApp reservations.'),
+      h('p', { class: 'lead' }, 'List a piece in a minute. Buyers can try it on, check the real size and reserve it on WhatsApp.'),
     ),
     h('div', { class: 'studio-grid' }, create, login),
   );
@@ -87,8 +87,8 @@ function keyBanner() {
   const remember = h('input', { type: 'checkbox' });
   return h('section', { class: 'panel panel--key' },
     h('h2', {}, icon('lock'), 'Save your seller key'),
-    h('p', {}, 'This is the only way back into your shop. It is shown once. Save it in your notes or password manager.'),
-    h('div', { class: 'keybox' }, h('code', {}, state.newKey), h('button', { type: 'button', class: 'btn btn--ghost', onClick: (e) => copy(state.newKey, e.currentTarget) }, 'Copy')),
+    h('p', {}, 'You need it to sign in. It is shown only once.'),
+    h('div', { class: 'keybox' }, h('code', {}, state.newKey), h('button', { type: 'button', class: 'btn btn--ghost', 'aria-label': 'Copy seller key', onClick: (e) => copy(state.newKey, e.currentTarget) }, 'Copy')),
     h('label', { class: 'check' }, remember, h('span', {}, 'Also remember it on this device')),
     h('button', { type: 'button', class: 'btn btn--primary', onClick: () => { rememberKey(state.newKey, remember.checked); state.newKey = null; render(); } }, "I've saved it"),
   );
@@ -107,8 +107,8 @@ function pieceRow(item) {
     h('div', { class: 'piece__actions' },
       h('select', { class: 'input input--sm', 'aria-label': `Status of ${item.title}`, onChange: (e) => updateStatus(item, e.target.value) },
         Object.entries(STATUS_LABEL).map(([value, label]) => h('option', { value, selected: item.status === value }, label))),
-      h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: (e) => copy(link, e.currentTarget) }, 'Copy link'),
-      h('button', { type: 'button', class: 'btn btn--text btn--sm', onClick: () => remove(item) }, 'Remove'),
+      h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'aria-label': `Copy link to ${item.title}`, onClick: (e) => copy(link, e.currentTarget) }, 'Copy link'),
+      h('button', { type: 'button', class: 'btn btn--text btn--sm', 'aria-label': `Remove ${item.title}`, onClick: () => remove(item) }, 'Remove'),
     ),
   );
 }
@@ -151,12 +151,12 @@ const pieceForm = createPieceForm({
     for (const [k, v] of Object.entries(fields)) form.set(k, v);
     form.set('photo', blob, 'piece.jpg');
     await sellerApi('items', { method: 'POST', form });
-    await load('Listed. Share the link and buyers can try it on.');
+    await load('Listed.');
   },
 });
 
 function render() {
-  const { shop, items, tryons, credits, mode } = state.studio;
+  const { shop, items, tryons, mode } = state.studio;
   const shopLink = `${location.origin}/s/${shop.handle}`;
   const pct = Math.min(100, Math.round((tryons.usedToday / Math.max(1, tryons.dailyAllowance)) * 100));
   const meter = h('i', {});
@@ -176,25 +176,24 @@ function render() {
     h('div', { class: 'studio-grid studio-grid--stats' },
       h('section', { class: 'panel' },
         h('h2', {}, 'Your shop link'),
-        h('div', { class: 'keybox' }, h('code', {}, shopLink), h('button', { type: 'button', class: 'btn btn--ghost', onClick: (e) => copy(shopLink, e.currentTarget) }, 'Copy')),
-        h('p', { class: 'fineprint' }, 'Put it in your TikTok or Instagram bio, or your WhatsApp status.'),
+        h('div', { class: 'keybox' }, h('code', {}, shopLink), h('button', { type: 'button', class: 'btn btn--ghost', 'aria-label': 'Copy shop link', onClick: (e) => copy(shopLink, e.currentTarget) }, 'Copy')),
       ),
       h('section', { class: 'panel' },
         h('h2', {}, 'Try-ons today'),
         h('p', { class: 'bigstat' }, `${tryons.usedToday}`, h('small', {}, ` of ${tryons.dailyAllowance} free`)),
         h('span', { class: 'meter meter--ink' }, meter),
-        h('p', { class: 'fineprint' }, mode === 'demo' ? 'Demo mode: try-ons show the garment until the API key is set.' : credits !== null ? `${credits} platform credits remaining.` : 'Resets at midnight.'),
+        mode === 'demo' ? h('p', { class: 'fineprint' }, 'Demo mode') : null,
       ),
     ),
     h('section', { class: 'band band--tight' },
       h('h2', {}, 'Your pieces'),
       items.length
         ? h('ul', { class: 'pieces' }, items.map(pieceRow))
-        : h('div', { class: 'state state--empty' }, h('p', {}, 'No pieces yet. List your first one: a photo, a price and two flat measurements.'), h('button', { type: 'button', class: 'btn btn--primary', onClick: () => pieceForm.open() }, 'List a piece')),
+        : h('div', { class: 'state state--empty' }, h('p', {}, 'No pieces yet.'), h('button', { type: 'button', class: 'btn btn--primary', onClick: () => pieceForm.open() }, 'List a piece')),
     ),
     h('section', { class: 'panel panel--quiet' },
       h('h2', {}, 'Security'),
-      h('p', { class: 'muted' }, 'Sessions last 15 minutes and renew automatically. If your key leaks, make a new one: the old key and every session stop working at once.'),
+      h('p', { class: 'muted' }, 'If someone else gets your key, make a new one. The old key stops working immediately.'),
       h('div', { class: 'row row--start' },
         h('button', { type: 'button', class: 'btn btn--ghost', onClick: rotateKey }, 'Make a new key'),
         h('button', { type: 'button', class: 'btn btn--text', onClick: () => { signOut(); state.studio = null; welcome(); } }, 'Sign out'),

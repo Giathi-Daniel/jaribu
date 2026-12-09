@@ -7,6 +7,7 @@ export function renderChrome({ back } = {}) {
   if (header) {
     mount(
       header,
+      h('a', { class: 'skip', href: '#main' }, 'Skip to content'),
       h('div', { class: 'bar' },
         back ? h('a', { class: 'iconbtn', href: back.href, 'aria-label': back.label }, icon('back', { stroke: true })) : null,
         h('a', { class: 'wordmark', href: '/' }, icon('tag', { size: 22 }), 'jaribu'),
@@ -17,10 +18,18 @@ export function renderChrome({ back } = {}) {
   if (footer) {
     mount(
       footer,
-      h('p', {}, h('strong', {}, 'jaribu'), ' · try it on before you buy it.'),
-      h('p', { class: 'muted' }, 'Try-on previews are AI-generated and may differ from the real piece. Your photo is used only to create your preview and is not stored by Jaribu.'),
+      h('p', {}, h('strong', {}, 'jaribu'), ' (Swahili for “try”): a try-on storefront for secondhand fashion.'),
+      h('p', { class: 'muted' }, 'Try-on previews are AI-generated and may differ from the real piece.'),
     );
   }
+}
+
+/** Speaks a status change to screen-reader users without moving their focus. */
+export function announce(message) {
+  const region = document.getElementById('announce');
+  if (!region) return;
+  region.textContent = '';
+  setTimeout(() => { region.textContent = message; }, 50);
 }
 
 export function errorState(target, message, action) {

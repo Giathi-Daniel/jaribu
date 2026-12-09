@@ -31,8 +31,9 @@ const html = (name, { title, description }) => `<!DOCTYPE html>
 </head>
 <body>
 <header id="header" class="header"></header>
-<main id="main" class="main"></main>
+<main id="main" class="main" tabindex="-1"></main>
 <footer id="footer" class="footer"></footer>
+<div id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>
 `;

@@ -22,7 +22,7 @@ export function createBodyForm({ onSave }) {
   function render() {
     const body = loadBody() ?? { preference: 'regular' };
     const form = h('form', { class: 'sheet__body form', method: 'dialog' },
-      h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Saved only on this phone. Jaribu never receives your measurements.'),
+      h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Saved on this phone only.'),
       h('div', { class: 'fields' },
         FIELDS.map(([name, label, hint]) =>
           h('label', { class: 'field' },
@@ -35,14 +35,14 @@ export function createBodyForm({ onSave }) {
         ),
       ),
       h('fieldset', { class: 'segmented' },
-        h('legend', {}, 'How do you like clothes to fit?'),
+        h('legend', {}, 'Preferred fit'),
         PREFERENCES.map((p) =>
           h('label', {}, h('input', { type: 'radio', name: 'preference', value: p, checked: body.preference === p }), h('span', {}, p[0].toUpperCase() + p.slice(1))),
         ),
       ),
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn btn--ghost', onClick: () => { writeLocalJson(KEY, null); dialog.close(); onSave(null); } }, 'Clear'),
-        h('button', { type: 'submit', class: 'btn btn--primary' }, 'Save on this phone'),
+        h('button', { type: 'submit', class: 'btn btn--primary' }, 'Save'),
       ),
     );
 

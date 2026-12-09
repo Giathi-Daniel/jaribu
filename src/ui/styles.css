@@ -9,17 +9,18 @@
   color-scheme: light;
   --ink: #17140f;
   --ink-2: #4a443b;
-  --ink-3: #8a8277;
+  --ink-3: #6b645a; /* 5.3:1 on paper, passes WCAG AA for small text */
   --paper: #faf7f2;
   --card: #ffffff;
   --line: #e7e0d5;
   --kraft: #d8b98f;
   --accent: #ff5a36;
-  --accent-ink: #d9401f;
+  --accent-ink: #b8331a; /* accent as text: 5.6:1 on paper */
+  --accent-strong: #d63d1c; /* button fill under white text: 4.6:1 */
   --good: #1d8a5c;
   --warn: #c98216;
   --bad: #cf3b2e;
-  --wa: #1fa855;
+  --wa: #177a3f; /* white text 5.4:1 */
   --radius: 16px;
   --shadow: 0 1px 2px rgb(23 20 15 / 0.06), 0 12px 30px -16px rgb(23 20 15 / 0.35);
   --font: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -56,7 +57,7 @@ p { margin: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1.5px solid transparent; font: inherit; font-weight: 750; font-size: 16px; text-decoration: none; cursor: pointer; transition: transform 0.12s, background 0.12s; }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-.btn--primary { background: var(--accent); color: #fff; }
+.btn--primary { background: var(--accent-strong); color: #fff; }
 .btn--primary:hover:not(:disabled) { background: var(--accent-ink); }
 .btn--ghost { background: transparent; border-color: var(--ink); color: var(--ink); }
 .btn--whatsapp { background: var(--wa); color: #fff; flex: 1; white-space: nowrap; padding: 0 14px; }
@@ -255,3 +256,30 @@ p { margin: 0; }
 .measure__grid { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
 .guide { width: 100%; height: auto; }
 .size-preview { font-size: 14px; font-weight: 650; background: var(--paper); border-left: 4px solid var(--kraft); padding: 8px 10px; border-radius: 8px; }
+
+/* Shop-first home and Amazon-style pricing */
+.hero--compact { grid-template-columns: 1fr !important; padding: 28px 0 8px !important; gap: 10px; }
+.hero--compact h1 { font-size: clamp(30px, 6.5vw, 48px); }
+.hero--compact .lead { font-size: 17px; }
+.perks { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.perks li { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 13.5px; font-weight: 650; }
+.perks svg { color: var(--accent); }
+.band__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.more { font-weight: 700; font-size: 14px; color: var(--accent-ink); text-decoration: none; }
+.card__body { gap: 4px; }
+.card__price { font-weight: 850; font-size: 17px; font-variant-numeric: tabular-nums; }
+.price { font-size: 26px; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.sellband { margin: 28px 0 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: var(--ink); color: var(--paper); border-radius: var(--radius); padding: 22px 22px; }
+.sellband p { color: #cfc6b8; margin-top: 4px; }
+
+/* Explainers and accessibility */
+.skip { position: absolute; left: 12px; top: -48px; z-index: 50; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-weight: 700; text-decoration: none; }
+.skip:focus { top: 8px; }
+.main:focus { outline: none; }
+.media:focus-visible { outline: 3px solid rgb(255 90 54 / 0.6); outline-offset: 3px; }
+.hint { font-size: 14px; color: var(--ink-2); }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.how li { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+.how__icon { grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; background: #fff0eb; color: var(--accent); display: grid; place-items: center; }
+.how strong { font-size: 15px; }
+.how span:last-child { font-size: 14px; color: var(--ink-2); }

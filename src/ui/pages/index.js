@@ -1,59 +1,36 @@
 import { api } from '../lib/api.js';
+import { productCard } from '../lib/cards.js';
 import { h, icon, mount } from '../lib/dom.js';
-import { fmtKES, sizeBadge } from '../lib/format.js';
 import { renderChrome } from '../lib/layout.js';
 
 const DEMO_SHOP = 'kona-thrift';
 
-const steps = [
-  ['Seller lists a piece', 'A photo, a price and two flat measurements. Jaribu gives them a link for TikTok, Instagram or WhatsApp.'],
-  ['You see it on you', 'Upload one photo. The piece appears on you in under a minute, labelled as an AI preview.'],
-  ['You know it fits', 'Your measurements stay on your phone. Jaribu compares them with the real garment, not the label.'],
-  ['You reserve on WhatsApp', 'One tap sends the seller a message with the piece and price filled in.'],
+const STEPS = [
+  ['camera', 'See it on you', 'Upload a photo and the piece appears on you.'],
+  ['ruler', 'Know the real size', 'Old labels lie. We go by the tape measure.'],
+  ['tag', 'Check your fit', 'Your measurements, matched to the garment.'],
+  ['whatsapp', 'Reserve on WhatsApp', 'One tap messages the seller.'],
 ];
-
-function hangTag(item, i) {
-  return h('a', { class: `hero__tag hero__tag--${i}`, href: `/i/${item.id}` },
-    h('img', { src: item.imageUrl, alt: item.title, loading: i > 1 ? 'lazy' : 'eager' }),
-    h('span', { class: 'tag' }, fmtKES(item.priceKES)),
-    h('span', { class: 'hero__size' }, sizeBadge(item)),
-  );
-}
 
 function render(items) {
   mount(
     document.getElementById('main'),
-    h('section', { class: 'hero' },
-      h('div', { class: 'hero__copy' },
-        h('p', { class: 'eyebrow' }, 'For thrift and mitumba'),
-        h('h1', {}, 'Try it on before you buy it.'),
-        h('p', { class: 'lead' }, 'Every thrift piece is one-of-one and there are no returns. Jaribu shows the piece on you, tells you its real size, then you reserve it on WhatsApp.'),
-        h('div', { class: 'actions' },
-          h('a', { class: 'btn btn--primary', href: `/s/${DEMO_SHOP}` }, 'Browse the demo shop'),
-          h('a', { class: 'btn btn--ghost', href: '#sellers' }, 'For sellers'),
-        ),
-      ),
-      h('div', { class: 'hero__tags', 'aria-label': 'Pieces from the demo shop' }, items.slice(0, 3).map(hangTag)),
+    h('section', { class: 'hero hero--compact' },
+      h('h1', {}, 'Try thrift on before you buy.'),
+      h('p', { class: 'lead' }, 'Secondhand pieces are one-of-one with no returns. Jaribu shows each piece on you and tells you its real size, so you can reserve it with confidence.'),
     ),
-
-    h('section', { class: 'band' },
-      h('h2', {}, 'From link to WhatsApp in four steps'),
-      h('ol', { class: 'steps' }, steps.map(([title, body], i) => h('li', {}, h('span', { class: 'steps__n' }, String(i + 1)), h('h3', {}, title), h('p', {}, body)))),
+    h('section', { class: 'band band--tight' },
+      h('div', { class: 'band__head' }, h('h2', {}, 'New in at Kona Thrift'), h('a', { class: 'more', href: `/s/${DEMO_SHOP}` }, 'See all')),
+      items.length ? h('div', { class: 'grid' }, items.slice(0, 8).map(productCard)) : h('div', { class: 'grid' }, Array.from({ length: 4 }, () => h('div', { class: 'card card--skeleton' }))),
     ),
-
-    h('section', { class: 'band band--ink', id: 'sellers' },
-      h('div', { class: 'split' },
-        h('div', {},
-          h('h2', {}, 'Fewer “will it fit me?” DMs'),
-          h('p', { class: 'lead' }, 'Labels on secondhand stock come from different countries and decades. Jaribu reads the tape measure instead and tells buyers when a label runs small or large.'),
-        ),
-        h('ul', { class: 'checks' },
-          h('li', {}, icon('ruler', { stroke: true }), 'Real size from two flat measurements'),
-          h('li', {}, icon('camera', { size: 20 }), 'Try-on built into every listing link'),
-          h('li', {}, icon('whatsapp'), 'Buyers arrive on WhatsApp ready to pay'),
-          h('li', {}, icon('lock'), 'Buyer photos are never stored'),
-        ),
-      ),
+    h('section', { class: 'band band--tight', 'aria-labelledby': 'how' },
+      h('h2', { id: 'how' }, 'How it works'),
+      h('ol', { class: 'how' }, STEPS.map(([name, title, text]) =>
+        h('li', {}, h('span', { class: 'how__icon', 'aria-hidden': 'true' }, icon(name, { size: 20, stroke: name === 'ruler' })), h('strong', {}, title), h('span', {}, text)))),
+    ),
+    h('section', { class: 'sellband' },
+      h('div', {}, h('h2', {}, 'Sell thrift?'), h('p', {}, 'Open a free shop. Every listing gets try-on, a real-size check and WhatsApp reservations.')),
+      h('a', { class: 'btn btn--primary', href: '/studio' }, 'Start selling'),
     ),
   );
 }
@@ -62,6 +39,4 @@ renderChrome();
 render([]);
 api(`shops/${DEMO_SHOP}`)
   .then(({ items }) => render(items.filter((i) => i.status === 'available')))
-  .catch(() => {
-    /* the hero still works without the demo pieces */
-  });
+  .catch(() => render([]));

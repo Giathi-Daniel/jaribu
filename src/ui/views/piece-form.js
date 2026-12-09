@@ -12,12 +12,7 @@ const NEEDS = {
   trousers: ['waistFlat', 'hipsFlat', 'length'],
   skirt: ['waistFlat', 'hipsFlat', 'length'],
 };
-const HOW = {
-  pitToPit: ['Pit to pit', 'Lay it flat. Measure straight across, armpit to armpit.'],
-  waistFlat: ['Waist (flat)', 'Measure straight across the waistband, edge to edge.'],
-  hipsFlat: ['Hips (flat)', 'Measure across the widest part, below the waist.'],
-  length: ['Length', 'Top of the shoulder (or waistband) down to the hem.'],
-};
+const LABEL = { pitToPit: 'Pit to pit', waistFlat: 'Waist (flat)', hipsFlat: 'Hips (flat)', length: 'Length' };
 const CONDITIONS = ['like new', 'good', 'well loved'];
 
 /** A small diagram of where to measure: a flat garment with the tape lines drawn on. */
@@ -56,12 +51,18 @@ export function createPieceForm({ onSubmit }) {
   let category = 'top';
 
   function render(errors = {}, message) {
-    const field = (name, label, control, hint) =>
-      h('label', { class: `field${errors[name] ? ' field--error' : ''}` },
+    const field = (name, label, control, hint) => {
+      if (errors[name]) {
+        const input = control.matches('input, select') ? control : control.querySelector('input, select');
+        input?.setAttribute('aria-invalid', 'true');
+        input?.setAttribute('aria-describedby', `err-${name}`);
+      }
+      return h('label', { class: `field${errors[name] ? ' field--error' : ''}` },
         h('span', {}, label, hint ? h('small', {}, ` · ${hint}`) : null),
         control,
-        errors[name] ? h('em', { class: 'field__error' }, errors[name]) : null,
+        errors[name] ? h('em', { id: `err-${name}`, class: 'field__error' }, errors[name]) : null,
       );
+    };
     const select = (name, options, value, labels = {}) =>
       h('select', { name, class: 'input' }, options.map((o) => h('option', { value: o, selected: o === value }, labels[o] ?? o[0].toUpperCase() + o.slice(1))));
     const numberInput = (name) => h('span', { class: 'unit' }, h('input', { name, type: 'number', inputmode: 'decimal', min: 10, max: 150, step: '0.5' }), h('span', {}, 'cm'));
@@ -69,7 +70,7 @@ export function createPieceForm({ onSubmit }) {
     const preview = h('p', { class: 'size-preview', 'aria-live': 'polite' });
     const form = h('form', { class: 'sheet__body form', novalidate: true },
       h('label', { for: 'piece-photo', class: `dropzone dropzone--short${photo ? ' dropzone--filled' : ''}` },
-        photo ? h('img', { src: photo.previewUrl, alt: 'Piece photo' }) : h('span', { class: 'dropzone__cta' }, icon('camera', { size: 26 }), h('strong', {}, 'Add a photo'), h('span', { class: 'muted' }, 'Laid flat on a plain background, good light')),
+        photo ? h('img', { src: photo.previewUrl, alt: 'Piece photo' }) : h('span', { class: 'dropzone__cta' }, icon('camera', { size: 26 }), h('strong', {}, 'Add a photo'), h('span', { class: 'muted' }, 'Laid flat, plain background')),
       ),
       h('input', { id: 'piece-photo', type: 'file', accept: 'image/*', class: 'visually-hidden', onChange: async (e) => {
         try {
@@ -94,7 +95,7 @@ export function createPieceForm({ onSubmit }) {
         h('div', { class: 'measure__grid' },
           measureGuide(category),
           h('div', { class: 'fields fields--one' },
-            NEEDS[category].map((name, i) => field(name, HOW[name][0], numberInput(name), i === 0 ? 'required' : HOW[name][1]))),
+            NEEDS[category].map((name, i) => field(name, LABEL[name], numberInput(name), i === 0 ? 'required' : null))),
         ),
         preview,
       ),
@@ -109,7 +110,7 @@ export function createPieceForm({ onSubmit }) {
     const updatePreview = () => {
       const v = values();
       const report = sizeReport({ ...v, pitToPit: Number(v.pitToPit) || undefined });
-      preview.textContent = v.pitToPit || v.labelSize ? `Buyers will see: ${report.note}` : 'Add the measurements and buyers see the real size.';
+      preview.textContent = v.pitToPit || v.labelSize ? report.note : 'Buyers see the real size here.';
     };
     form.addEventListener('input', updatePreview);
     form.addEventListener('change', (e) => {

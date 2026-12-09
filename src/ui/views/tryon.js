@@ -54,20 +54,20 @@ export function createTryOn({ item, onResult }) {
       );
 
     mount(dialog,
-      header(`Try on: ${item.title}`),
+      header('Try it on'),
       h('div', { class: 'sheet__body' },
         h('label', { for: 'tryon-photo', class: `dropzone${photo ? ' dropzone--filled' : ''}` },
           photo
             ? h('img', { src: photo.previewUrl, alt: 'Your photo' })
-            : h('span', { class: 'dropzone__cta' }, icon('camera', { size: 28 }), h('strong', {}, 'Choose a photo of you'), h('span', { class: 'muted' }, 'Full length, facing the camera, good light')),
+            : h('span', { class: 'dropzone__cta' }, icon('camera', { size: 28 }), h('strong', {}, 'Add a photo of you'), h('span', { class: 'muted' }, 'Full length, good light')),
         ),
         fileInput,
         photo ? h('label', { for: 'tryon-photo', class: 'linkish' }, 'Use a different photo') : null,
         error ? h('p', { class: 'alert', role: 'alert' }, error.message, error.tip ? h('span', { class: 'alert__tip' }, error.tip) : null) : null,
-        check('adult', 'I am 18 or older, and this is a photo of me.'),
-        check('consent', 'I agree to this photo being sent to our try-on provider to create my preview. Jaribu does not store it.'),
+        check('adult', "I'm 18+ and this is me."),
+        check('consent', 'Use this photo to create my preview.'),
         submit,
-        h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'The photo is resized and stripped of location data on your phone before upload.'),
+        h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Your photo is only used for this preview. Jaribu does not keep it.'),
       ),
     );
   }
@@ -79,7 +79,7 @@ export function createTryOn({ item, onResult }) {
       h('div', { class: 'sheet__body' },
         h('div', { class: 'dropzone dropzone--filled dropzone--busy' }, h('img', { src: photo.previewUrl, alt: '' }), h('span', { class: 'scan', 'aria-hidden': 'true' })),
         h('ol', { class: 'progress', 'aria-live': 'polite' }, stages.map((s, i) => h('li', { class: i < stage ? 'done' : i === stage ? 'now' : '' }, s))),
-        h('p', { class: 'muted center' }, 'Usually under a minute. Keep this page open.'),
+        h('p', { class: 'muted center' }, 'About a minute.'),
       ),
     );
   }
