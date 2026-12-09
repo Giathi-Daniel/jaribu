@@ -109,6 +109,7 @@ describe('catalog', () => {
 
   it('blocks path traversal when reading shipped images', async () => {
     assert.equal(await readPublicImage('../package.json'), null);
+    assert.equal(await readPublicImage('/../public-evil/x.jpg'), null, 'sibling folder with the same prefix');
     assert.ok(await readPublicImage('/seed/faded-tee.jpg'));
   });
 });

@@ -2,9 +2,9 @@
  * Local server that behaves like the Vercel deployment: same rewrites, same
  * headers (read from vercel.json, so there is one source of truth), same API handler.
  */
-import { readFile, stat } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getApp } from '../lib/app.js';
 import { sendResponse, toRequest } from '../lib/node-adapter.js';
@@ -32,10 +32,18 @@ async function serveStatic(path, res) {
   const candidates = [rewritten, `${rewritten}.html`, join(rewritten, 'index.html')];
   for (const candidate of candidates) {
     const file = normalize(join(publicDir, candidate));
-    if (!file.startsWith(publicDir)) break;
-    if ((await stat(file).catch(() => null))?.isFile()) {
+    if (!file.startsWith(publicDir + sep)) break; // `sep` stops "/public-evil" matching "/public"
+    // Open once, then check and read through the same handle: no window for the
+    // file to be swapped between the check and the read (TOCTOU).
+    const handle = await open(file, 'r').catch(() => null);
+    if (!handle) continue;
+    try {
+      if (!(await handle.stat()).isFile()) continue;
+      const body = await handle.readFile();
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', ...headersFor(path) });
-      return res.end(await readFile(file));
+      return res.end(body);
+    } finally {
+      await handle.close();
     }
   }
   res.writeHead(404, { 'Content-Type': 'text/plain', ...headersFor(path) });
