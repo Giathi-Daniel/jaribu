@@ -46,7 +46,7 @@ await build({
   bundle: true,
   minify: true,
   format: 'esm',
-  target: ['es2020', 'safari14'],
+  target: ['es2020', 'safari15'],
   legalComments: 'none',
   logLevel: 'warning',
 });

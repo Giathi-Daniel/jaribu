@@ -5,7 +5,9 @@
   "description": "Try-on storefront for secondhand fashion sellers: see one-of-one pieces on you, check the real fit, reserve on WhatsApp.",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node scripts/build.mjs && node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
@@ -15,6 +17,6 @@
     "clothsy-ai": "0.1.1"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.28.2"
   }
 }
