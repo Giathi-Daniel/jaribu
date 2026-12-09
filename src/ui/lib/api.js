@@ -17,12 +17,13 @@ export class ApiError extends Error {
     this.status = status;
     this.code = body?.code;
     this.tip = body?.tip;
+    this.details = body?.details;
   }
 }
 
-export async function api(path, { method = 'GET', json, form, sellerKey } = {}) {
+export async function api(path, { method = 'GET', json, form, bearer } = {}) {
   const headers = { 'x-device-id': deviceId() };
-  if (sellerKey) headers.authorization = `Bearer ${sellerKey}`;
+  if (bearer) headers.authorization = `Bearer ${bearer}`;
   let body;
   if (json) {
     headers['content-type'] = 'application/json';

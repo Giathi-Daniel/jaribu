@@ -10,7 +10,7 @@ export function renderChrome({ back } = {}) {
       h('div', { class: 'bar' },
         back ? h('a', { class: 'iconbtn', href: back.href, 'aria-label': back.label }, icon('back', { stroke: true })) : null,
         h('a', { class: 'wordmark', href: '/' }, icon('tag', { size: 22 }), 'jaribu'),
-        h('nav', { class: 'bar__nav' }, h('a', { href: '/s/kona-thrift', class: 'pill-link' }, 'Demo shop')),
+        h('nav', { class: 'bar__nav' }, h('a', { href: '/s/kona-thrift', class: 'navlink' }, 'Demo shop'), h('a', { href: '/studio', class: 'pill-link' }, 'Sell')),
       ),
     );
   }
