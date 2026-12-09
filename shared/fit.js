@@ -64,7 +64,7 @@ export function checkFit(garment, body) {
 
   const length = lengthNote(garment.category, garment.length, body.height);
   if (!dimensions.length) {
-    return { verdict: 'unknown', score: null, dimensions, length, summary: 'Add your measurements to check the fit.' };
+    return { verdict: 'unknown', score: null, dimensions, length, details: '', summary: 'Add your measurements to check the fit.' };
   }
 
   const target = BAND_ORDER.indexOf(PREFERRED_BAND[preference]);
@@ -78,7 +78,8 @@ export function checkFit(garment, body) {
   const worst = Math.max(Math.abs(tightest), Math.abs(loosest)) + (tooTight ? 1 : 0);
   const score = Math.max(0, 100 - worst * 30);
 
-  const parts = dimensions.map((d) => `${d.band} at the ${d.part} (${d.ease >= 0 ? '+' : ''}${d.ease} cm)`);
+  const parts = dimensions.map((d) => `${d.band} at the ${d.part} (${d.ease > 0 ? '+' : ''}${d.ease} cm)`);
+  const details = `${parts.join(', ')}.`.replace(/^./, (c) => c.toUpperCase());
   const lead = { fits: `Good ${preference} fit`, tight: 'Likely too tight', loose: 'Roomier than you like' }[verdict];
-  return { verdict, score, dimensions, length, summary: `${lead}: ${parts.join(', ')}.` };
+  return { verdict, score, dimensions, length, details, summary: `${lead}: ${parts.join(', ')}.` };
 }
