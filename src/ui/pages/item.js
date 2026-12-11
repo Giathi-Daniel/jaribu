@@ -1,4 +1,4 @@
-import { checkFit } from '../../../shared/fit.js';
+import { checkFit, OUTCOME_RANK } from '../../../shared/fit.js';
 import { api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { CATEGORY_LABEL, fmtKES, MEASUREMENT_LABEL, sizeBadge, STATUS_LABEL } from '../lib/format.js';
@@ -33,12 +33,9 @@ const COMPLEMENTS = {
   skirt: ['top', 'jacket'],
 };
 
-const VERDICT = {
-  fits: ['Fits you', 'good'],
-  tight: ['Likely too tight', 'bad'],
-  loose: ['Roomier than you like', 'warn'],
-  unknown: ['Check the fit', 'neutral'],
-};
+const TONE = { likely: 'good', snug: 'warn', roomy: 'warn', unlikely: 'bad', unknown: 'neutral' };
+const STRETCH_TEXT = { some: 'A little stretch', high: 'Very stretchy' };
+const ADJUST_TEXT = { wrap: 'Wrap tie', elastic: 'Elastic waist', drawstring: 'Drawstring', belt: 'Belt or ties' };
 
 const byId = (pieceId) => (pieceId === state.item.id ? state.item : state.shopItems.find((i) => i.id === pieceId));
 const lookItems = () => (state.result?.items ?? [state.item.id]).map(byId).filter(Boolean);
@@ -53,7 +50,23 @@ function suggestions() {
   return state.shopItems.filter((i) => !inLook.has(i.id) && i.status === 'available' && wanted.has(i.category) && !usedCategories.has(i.category)).slice(0, 6);
 }
 
+/** Same kind of piece from this shop that fits the shopper better. Worked out on the phone. */
+function betterFits(fit) {
+  if (!state.body || !fit || fit.outcome === 'likely' || fit.outcome === 'unknown') return [];
+  return state.shopItems
+    .filter((i) => i.status === 'available' && i.category === state.item.category)
+    .map((i) => ({ piece: i, fit: checkFit(i, state.body) }))
+    .filter((x) => OUTCOME_RANK[x.fit.outcome] < OUTCOME_RANK[fit.outcome])
+    .sort((a, b) => OUTCOME_RANK[a.fit.outcome] - OUTCOME_RANK[b.fit.outcome])
+    .slice(0, 3);
+}
+
 // ---------------------------------------------------------------- media
+
+function fitNow() {
+  const fit = state.body ? checkFit(state.item, state.body) : null;
+  return fit && fit.outcome !== 'unknown' ? fit : null;
+}
 
 function views() {
   const { item, result } = state;
@@ -76,6 +89,7 @@ function media() {
   return h('figure', { class: 'media', id: 'media', tabindex: '-1' },
     h('img', { src: current.url, alt: current.alt }),
     current.badge ? h('figcaption', { class: 'badge-ai' }, current.badge) : null,
+    current.key === 'you' && fitNow() ? h('p', { class: `badge-fit fitchip fitchip--${TONE[fitNow().outcome]}` }, `Fit: ${fitNow().label}`) : null,
     all.length > 1
       ? h('div', { class: 'toggle', role: 'group', 'aria-label': 'Photo view' },
           all.map((v) => h('button', { type: 'button', 'aria-pressed': String(v.key === current.key), onClick: () => { state.view = v.key; render(); } }, v.label)),
@@ -89,31 +103,58 @@ function media() {
 function sizeCard() {
   const { item } = state;
   const measurements = Object.entries(MEASUREMENT_LABEL).filter(([k]) => item[k]);
+  const fabric = [
+    item.material ? ['Material', item.material] : null,
+    ['Stretch', STRETCH_TEXT[item.stretch] ?? 'None'],
+    ADJUST_TEXT[item.adjustable] ? ['Adjustable', ADJUST_TEXT[item.adjustable]] : null,
+  ].filter(Boolean);
   return h('section', { class: 'panel' },
     h('h2', {}, icon('ruler', { stroke: true }), 'Size'),
     h('p', { class: `size-note${item.size?.drift ? ' size-note--warn' : ''}` }, item.size.note),
-    h('p', { class: 'hint' }, 'Measured flat by the seller.'),
-    h('dl', { class: 'measures' }, measurements.map(([k, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, `${item[k]} cm`)))),
+    h('p', { class: 'hint' }, 'One of one. Measured flat by the seller.'),
+    h('dl', { class: 'measures' },
+      measurements.map(([k, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, `${item[k]} cm`))),
+      fabric.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))),
+    ),
   );
 }
 
 function fitCard() {
   const { item, body } = state;
   const fit = body ? checkFit(item, body) : null;
-  const [label, tone] = VERDICT[fit?.verdict ?? 'unknown'];
   return h('section', { class: 'panel' },
     h('h2', {}, 'Your fit'),
-    fit && fit.verdict !== 'unknown'
+    fit && fit.outcome !== 'unknown'
       ? [
-          h('div', { class: `verdict verdict--${tone}` }, h('strong', {}, label), h('span', { class: 'meter', role: 'img', 'aria-label': `Fit score ${fit.score} out of 100` }, h('i', { 'data-score': fit.score }))),
+          h('div', { class: `verdict verdict--${TONE[fit.outcome]}` }, h('strong', {}, fit.label)),
           h('p', {}, fit.details),
-          fit.length ? h('p', { class: 'muted' }, `Length: ${fit.length}`) : null,
+          fit.missing.length ? h('p', { class: 'muted' }, `Not compared: ${fit.missing.join(', ')}.`) : null,
+          fit.length ? h('p', { class: 'muted' }, `Length (approximate): ${fit.length}`) : null,
+          alternatives(fit),
           h('button', { type: 'button', class: 'linkish', onClick: () => bodyForm.open() }, 'Edit measurements'),
         ]
       : [
           h('p', { class: 'muted' }, 'Add your measurements once to see if pieces will fit. They stay on your phone.'),
           h('button', { type: 'button', class: 'btn btn--ghost btn--block', onClick: () => bodyForm.open() }, 'Add my measurements'),
         ],
+  );
+}
+
+function alternatives(fit) {
+  const options = betterFits(fit);
+  if (!options.length) return null;
+  return h('div', { class: 'alts' },
+    h('h3', {}, state.result ? 'Looks good. These fit you better' : 'These fit you better'),
+    h('div', { class: 'rail', role: 'list' },
+      options.map(({ piece, fit: f }) =>
+        h('a', { class: 'rail__item', role: 'listitem', href: href.item(piece.id) },
+          h('img', { src: piece.imageUrl, alt: '' }),
+          h('span', { class: 'rail__title' }, piece.title),
+          h('span', { class: 'muted' }, fmtKES(piece.priceKES)),
+          h('span', { class: `fitchip fitchip--${TONE[f.outcome]}` }, f.label),
+        ),
+      ),
+    ),
   );
 }
 
@@ -228,8 +269,6 @@ function render() {
     ),
     reserveBar(),
   );
-  // Score bar width set via CSSOM (CSP forbids inline style attributes).
-  main.querySelectorAll('.meter i').forEach((el) => { el.style.width = `${el.dataset.score}%`; });
 }
 
 renderChrome({ back: { href: href.home(), label: 'Back' } });
@@ -256,7 +295,7 @@ mount(main, h('div', { class: 'item item--skeleton', 'aria-busy': 'true' }, h('d
         state.body = b;
         render();
         const fit = b ? checkFit(state.item, b) : null;
-        announce(fit && fit.verdict !== 'unknown' ? `Measurements saved. ${fit.summary}` : 'Measurements cleared.');
+        announce(fit && fit.outcome !== 'unknown' ? `Measurements saved. ${fit.summary}` : 'Measurements cleared.');
       },
     });
     render();

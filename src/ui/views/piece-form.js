@@ -1,4 +1,4 @@
-import { CATEGORIES } from '../../../shared/fit.js';
+import { ADJUSTABLE, CATEGORIES, STRETCH } from '../../../shared/fit.js';
 import { LABEL_SYSTEMS, sizeReport } from '../../../shared/sizes.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { CATEGORY_LABEL } from '../lib/format.js';
@@ -14,6 +14,8 @@ const NEEDS = {
 };
 const LABEL = { pitToPit: 'Pit to pit', waistFlat: 'Waist (flat)', hipsFlat: 'Hips (flat)', length: 'Length' };
 const CONDITIONS = ['like new', 'good', 'well loved'];
+const STRETCH_LABEL = { none: 'None', some: 'A little', high: 'Very stretchy' };
+const ADJUSTABLE_LABEL = { none: 'No', wrap: 'Wrap tie', elastic: 'Elastic waist', drawstring: 'Drawstring', belt: 'Belt or ties' };
 
 /** A small diagram of where to measure: a flat garment with the tape lines drawn on. */
 function measureGuide(category) {
@@ -98,6 +100,14 @@ export function createPieceForm({ onSubmit }) {
             NEEDS[category].map((name, i) => field(name, LABEL[name], numberInput(name), i === 0 ? 'required' : null))),
         ),
         preview,
+      ),
+      h('fieldset', { class: 'measure' },
+        h('legend', {}, 'Fabric and fit'),
+        h('div', { class: 'fields' },
+          field('material', 'Material', h('input', { name: 'material', class: 'input', maxlength: 40, placeholder: 'From the care label' }), 'optional'),
+          field('stretch', 'Stretch', select('stretch', STRETCH, 'none', STRETCH_LABEL), 'pull it gently'),
+          field('adjustable', 'Adjustable', select('adjustable', ADJUSTABLE, 'none', ADJUSTABLE_LABEL)),
+        ),
       ),
       message ? h('p', { class: 'alert', role: 'alert' }, message) : null,
       h('button', { type: 'submit', class: 'btn btn--primary btn--block' }, 'List this piece'),

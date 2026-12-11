@@ -71,6 +71,11 @@ p { margin: 0; }
 .tag--lg { font-size: 16px; padding: 8px 14px 8px 24px; }
 .chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 650; color: var(--ink-2); cursor: pointer; }
 .chip[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip--fit { border-color: var(--ink); }
+.fitchip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.fitchip--good { background: #e5f4ec; color: #10583a; }
+.fitchip--warn { background: #fdf0db; color: #7a4f0b; }
+.fitchip--bad { background: #fbe6e3; color: #8e2219; }
 .chip--float { position: absolute; right: 10px; bottom: 10px; min-height: 28px; border: 0; background: rgb(23 20 15 / 0.82); color: #fff; font-size: 12px; pointer-events: none; }
 .eyebrow { display: inline-block; font-size: 14px; font-weight: 700; color: var(--accent-ink); text-decoration: none; margin-bottom: 8px; }
 
@@ -301,3 +306,9 @@ p { margin: 0; }
 .model-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .model-form .check { flex: 1 1 100%; }
 .notice--inline { margin: 0; }
+
+/* Fit beside the try-on, and better-fitting alternatives */
+.badge-fit { position: absolute; right: 12px; top: 12px; margin: 0; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+.alts { display: grid; gap: 8px; margin-top: 8px; }
+.alts h3 { font-size: 15px; }
+.alts .rail__item { text-decoration: none; color: inherit; }
