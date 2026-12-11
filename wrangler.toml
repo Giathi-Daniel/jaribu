@@ -1,0 +1,17 @@
+# Cloudflare Worker for the Jaribu API. Deployed by .github/workflows/deploy.yml.
+# Secrets (CLOTHSY_API_KEY, TOKEN_SECRET, KV_REST_API_URL, KV_REST_API_TOKEN, DEMO_SELLER_KEY)
+# are pushed from GitHub repository secrets on deploy; never put them in this file.
+name = "jaribu-api"
+main = "worker/index.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+JARIBU_ENV = "production"
+# Cloudflare sets cf-connecting-ip at the edge; clients cannot forge it.
+IP_HEADER = "cf-connecting-ip"
+# PUBLIC_SITE_URL, ALLOWED_ORIGINS, PUBLIC_API_URL and DEMO_WHATSAPP are passed with --var on deploy.
+
+[observability]
+enabled = true

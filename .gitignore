@@ -1,8 +1,8 @@
 node_modules/
-public/assets/
 .env
 .env.*
-.vercel/
+.wrangler/
 .DS_Store
 *.log
-public/*.html
+site/
+.dev.vars

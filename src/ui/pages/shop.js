@@ -3,8 +3,9 @@ import { h, mount } from '../lib/dom.js';
 import { productCard } from '../lib/cards.js';
 import { CATEGORY_LABEL } from '../lib/format.js';
 import { errorState, renderChrome, skeletonGrid } from '../lib/layout.js';
+import { href, param } from '../lib/links.js';
 
-const handle = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() ?? '');
+const handle = param('h');
 const main = document.getElementById('main');
 let filter = 'all';
 
@@ -32,7 +33,7 @@ function render(shop, items) {
   );
 }
 
-renderChrome({ back: { href: '/', label: 'Home' } });
+renderChrome({ back: { href: href.home(), label: 'Home' } });
 skeletonGrid(main);
 api(`shops/${encodeURIComponent(handle)}`)
   .then(({ shop, items }) => render(shop, items))

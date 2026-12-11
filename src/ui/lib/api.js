@@ -1,3 +1,4 @@
+import { API } from './links.js';
 import { readLocal, writeLocal } from './storage.js';
 
 /** A random id per browser: lets the server rate-limit fairly when many buyers share one mobile IP. */
@@ -33,7 +34,7 @@ export async function api(path, { method = 'GET', json, form, bearer } = {}) {
   }
   let res;
   try {
-    res = await fetch(`/api/${path}`, { method, headers, body });
+    res = await fetch(`${API}/api/${path}`, { method, headers, body, credentials: 'omit' });
   } catch {
     throw new ApiError(0, { error: 'You seem to be offline. Check your connection and try again.' });
   }

@@ -1,0 +1,98 @@
+name: Deploy
+
+# Site → GitHub Pages, API → Cloudflare Workers.
+# Runs once the repository variable API_URL is set (see README → Deploy).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  api:
+    name: API → Cloudflare Workers
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Browsers send the Origin host in lowercase; GitHub user names may have capitals.
+      - name: Site URLs
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "SITE_ORIGIN=https://${owner}.github.io" >> "$GITHUB_ENV"
+          echo "SITE_URL=https://${owner}.github.io/${{ github.event.repository.name }}" >> "$GITHUB_ENV"
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            deploy
+            --var PUBLIC_SITE_URL:${{ env.SITE_URL }}
+            --var ALLOWED_ORIGINS:${{ env.SITE_ORIGIN }}
+            --var PUBLIC_API_URL:${{ vars.API_URL }}
+            --var DEMO_WHATSAPP:${{ vars.DEMO_WHATSAPP || '254000000000' }}
+          secrets: |
+            CLOTHSY_API_KEY
+            TOKEN_SECRET
+            KV_REST_API_URL
+            KV_REST_API_TOKEN
+            DEMO_SELLER_KEY
+        env:
+          CLOTHSY_API_KEY: ${{ secrets.CLOTHSY_API_KEY }}
+          TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
+          KV_REST_API_URL: ${{ secrets.KV_REST_API_URL }}
+          KV_REST_API_TOKEN: ${{ secrets.KV_REST_API_TOKEN }}
+          DEMO_SELLER_KEY: ${{ secrets.DEMO_SELLER_KEY }}
+
+  site:
+    name: Site → GitHub Pages
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          API_URL: ${{ vars.API_URL }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,4 +1,5 @@
 import { h, icon, mount } from './dom.js';
+import { href } from './links.js';
 
 /** Shared header and footer so every page reads as one product. */
 export function renderChrome({ back } = {}) {
@@ -10,8 +11,8 @@ export function renderChrome({ back } = {}) {
       h('a', { class: 'skip', href: '#main' }, 'Skip to content'),
       h('div', { class: 'bar' },
         back ? h('a', { class: 'iconbtn', href: back.href, 'aria-label': back.label }, icon('back', { stroke: true })) : null,
-        h('a', { class: 'wordmark', href: '/' }, icon('tag', { size: 22 }), 'jaribu'),
-        h('nav', { class: 'bar__nav' }, h('a', { href: '/s/kona-thrift', class: 'navlink' }, 'Demo shop'), h('a', { href: '/studio', class: 'pill-link' }, 'Sell')),
+        h('a', { class: 'wordmark', href: href.home() }, icon('tag', { size: 22 }), 'jaribu'),
+        h('nav', { class: 'bar__nav' }, h('a', { href: href.shop('kona-thrift'), class: 'navlink' }, 'Demo shop'), h('a', { href: href.studio(), class: 'pill-link' }, 'Sell')),
       ),
     );
   }
@@ -33,7 +34,7 @@ export function announce(message) {
 }
 
 export function errorState(target, message, action) {
-  mount(target, h('div', { class: 'state' }, h('h2', {}, 'Something went wrong'), h('p', {}, message), action ?? h('a', { class: 'btn', href: '/' }, 'Go home')));
+  mount(target, h('div', { class: 'state' }, h('h2', {}, 'Something went wrong'), h('p', {}, message), action ?? h('a', { class: 'btn', href: href.home() }, 'Go home')));
 }
 
 export function skeletonGrid(target, count = 6) {
