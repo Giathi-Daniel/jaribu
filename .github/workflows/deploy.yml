@@ -89,16 +89,12 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
 
   site:
-    name: Site → GitHub Pages
+    name: Site → build
     needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read # configure-pages reads the site settings
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -114,12 +110,26 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  # Deploying from its own job, as GitHub's Pages template does, gives the
+  # artifact time to appear before deploy-pages looks it up.
+  pages:
+    name: Site → GitHub Pages
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
 
   smoke:
     name: Smoke test (live)
-    needs: [api, site]
+    needs: [api, pages]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
