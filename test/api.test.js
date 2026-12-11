@@ -210,6 +210,11 @@ describe('gateway: methods and throttling', () => {
     assert.equal(res.headers.get('allow'), 'GET');
   });
 
+  it('matches route paths literally, so a dot is not a wildcard', async () => {
+    assert.equal((await call('openapi.json')).status, 200);
+    assert.equal((await call('openapiXjson')).status, 404);
+  });
+
   it('throttles each IP across all endpoints', async () => {
     build({ limits: { requestsPerIpMinute: 3 } });
     const statuses = [];
