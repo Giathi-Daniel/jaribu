@@ -312,3 +312,41 @@ p { margin: 0; }
 .alts { display: grid; gap: 8px; margin-top: 8px; }
 .alts h3 { font-size: 15px; }
 .alts .rail__item { text-decoration: none; color: inherit; }
+
+/* ------------------------------------------------------------------
+   Storefront: flat and quiet. Products carry the page; chrome steps back. */
+.grid { gap: 24px 14px; }
+.card { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.card__media { border-radius: 10px; overflow: hidden; }
+.card__body { padding: 10px 2px 0; gap: 2px; }
+.card__body h3 { font-size: 14px; font-weight: 500; line-height: 1.35; }
+.card__price { font-size: 15px; font-weight: 650; }
+.card__body p { font-size: 13px; }
+.card__body .fitchip { margin-top: 4px; }
+
+.item { padding-bottom: 40px; }
+.item__info { gap: 12px; }
+.item__info h1 { font-size: clamp(24px, 5vw, 34px); font-weight: 650; letter-spacing: -0.01em; }
+.price { font-size: 20px; font-weight: 600; }
+.item__info .eyebrow { font-size: 13px; letter-spacing: 0.04em; }
+
+.panel { background: none; box-shadow: none; border-radius: 0; padding: 16px 0 4px; border-top: 1px solid var(--line); }
+.panel h2 { font-size: 16px; }
+.panel--row > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; font-weight: 650; min-height: 32px; }
+.panel--row > summary::-webkit-details-marker { display: none; }
+.panel--row > summary::after { content: '+'; font-size: 22px; font-weight: 400; color: var(--ink-2); }
+.panel--row[open] > summary::after { content: '−'; }
+.panel--row[open] { padding-bottom: 12px; }
+.panel--row > summary:focus-visible { outline: 3px solid rgb(255 90 54 / 0.6); outline-offset: 2px; }
+
+.measures { grid-template-columns: 1fr; gap: 0; }
+.measures div { display: flex; justify-content: space-between; background: none; border-radius: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.measures dt { font-size: 14px; color: var(--ink-2); }
+.measures dd { font-weight: 600; }
+.verdict { padding: 10px 12px; border-radius: 8px; }
+.verdict strong { font-size: 16px; }
+
+.sellrow { margin: 40px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.sellrow p { margin: 0; color: var(--ink-2); }
+.sellrow strong { color: var(--ink); }
+.panel--quiet { border: 0; border-top: 1px solid var(--line); margin-top: 24px; }

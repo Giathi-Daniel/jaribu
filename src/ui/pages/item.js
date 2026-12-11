@@ -108,10 +108,10 @@ function sizeCard() {
     ['Stretch', STRETCH_TEXT[item.stretch] ?? 'None'],
     ADJUST_TEXT[item.adjustable] ? ['Adjustable', ADJUST_TEXT[item.adjustable]] : null,
   ].filter(Boolean);
-  return h('section', { class: 'panel' },
-    h('h2', {}, icon('ruler', { stroke: true }), 'Size'),
+  return h('details', { class: 'panel panel--row' },
+    h('summary', {}, 'Size and fabric'),
     h('p', { class: `size-note${item.size?.drift ? ' size-note--warn' : ''}` }, item.size.note),
-    h('p', { class: 'hint' }, 'One of one. Measured flat by the seller.'),
+    h('p', { class: 'hint' }, 'Measured flat by the seller.'),
     h('dl', { class: 'measures' },
       measurements.map(([k, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, `${item[k]} cm`))),
       fabric.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))),
@@ -189,16 +189,11 @@ function lookCard() {
   );
 }
 
-function reserveBar() {
+function reserveButton() {
   const look = lookItems();
-  const isLook = look.length > 1;
-  const available = look.every((i) => i.status === 'available');
   const total = look.reduce((sum, i) => sum + i.priceKES, 0);
-  const label = !available ? STATUS_LABEL[state.item.status] : state.reserving ? 'Opening WhatsApp…' : isLook ? 'Reserve the look' : 'Reserve on WhatsApp';
-  return h('div', { class: 'buybar' },
-    h('span', { class: 'tag tag--lg' }, fmtKES(total)),
-    h('button', { type: 'button', class: 'btn btn--whatsapp', disabled: !available || state.reserving, onClick: reserve }, icon('whatsapp'), label),
-  );
+  const label = state.reserving ? 'Opening WhatsApp…' : look.length > 1 ? `Reserve the look · ${fmtKES(total)}` : 'Reserve on WhatsApp';
+  return h('button', { type: 'button', class: 'btn btn--ghost btn--block btn--big', disabled: state.reserving || !look.every((i) => i.status === 'available'), onClick: reserve }, icon('whatsapp'), label);
 }
 
 // ---------------------------------------------------------------- actions
@@ -252,22 +247,21 @@ function render() {
         h('a', { class: 'eyebrow', href: href.shop(shop.handle) }, shop.name),
         h('h1', {}, item.title),
         h('p', { class: 'price' }, fmtKES(item.priceKES)),
-        h('p', { class: 'muted' }, [item.size?.measured ? `Fits like ${item.size.measured}` : null, `${item.condition[0].toUpperCase()}${item.condition.slice(1)}`].filter(Boolean).join(' · ')),
+        h('p', { class: 'muted' }, [item.size?.measured ? `Fits like ${item.size.measured}` : null, `${item.condition[0].toUpperCase()}${item.condition.slice(1)} condition`, 'One of one'].filter(Boolean).join(' · ')),
         state.error ? h('p', { class: 'alert', role: 'alert' }, state.error) : null,
         available
           ? [
-              h('button', { type: 'button', class: 'btn btn--primary btn--block btn--big', 'aria-describedby': 'tryon-hint', onClick: () => tryOn.open() },
+              h('button', { type: 'button', class: 'btn btn--primary btn--block btn--big', onClick: () => tryOn.open() },
                 icon('camera'), result ? 'Try with another photo' : 'Try it on me',
               ),
-              h('p', { id: 'tryon-hint', class: 'hint' }, 'Upload a photo of yourself and see this piece on you in about a minute.'),
+              reserveButton(),
             ]
           : h('p', { class: 'alert' }, `This piece is ${STATUS_LABEL[item.status].toLowerCase()}.`),
+        fitCard(),
         lookCard(),
         sizeCard(),
-        fitCard(),
       ),
     ),
-    reserveBar(),
   );
 }
 

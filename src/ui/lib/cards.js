@@ -11,7 +11,7 @@ export function productCard(item, fit = null) {
   return h('a', { class: `card${unavailable ? ' card--out' : ''}`, href: href.item(item.id) },
     h('div', { class: 'card__media' },
       h('img', { src: item.imageUrl, alt: item.title, loading: 'lazy' }),
-      unavailable ? h('span', { class: 'ribbon' }, STATUS_LABEL[item.status]) : h('span', { class: 'chip chip--float', 'aria-hidden': 'true' }, 'Try on'),
+      unavailable ? h('span', { class: 'ribbon' }, STATUS_LABEL[item.status]) : null,
     ),
     h('div', { class: 'card__body' },
       h('h3', {}, item.title),
