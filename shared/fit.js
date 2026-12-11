@@ -3,10 +3,25 @@
  * Pure and dependency-free so it runs in the browser, where body measurements stay.
  *
  * Ease = garment circumference − body circumference. Flat measurements are doubled.
+ * The result is an outcome with reasons, never a percentage: there is no measured
+ * accuracy behind a number, so we don't show one.
  */
 
 export const CATEGORIES = Object.freeze(['top', 'dress', 'jacket', 'trousers', 'skirt']);
 export const PREFERENCES = Object.freeze(['fitted', 'regular', 'relaxed']);
+export const STRETCH = Object.freeze(['none', 'some', 'high']);
+export const ADJUSTABLE = Object.freeze(['none', 'wrap', 'elastic', 'drawstring', 'belt']);
+
+export const OUTCOME_LABEL = Object.freeze({
+  likely: 'Likely fit',
+  snug: 'Potentially snug',
+  roomy: 'Roomier than you like',
+  unlikely: 'Unlikely to fit',
+  unknown: 'Not enough information',
+});
+
+/** Sort order for fit-first browsing: best first, unknown before pieces that won't fit. */
+export const OUTCOME_RANK = Object.freeze({ likely: 0, snug: 1, roomy: 2, unknown: 3, unlikely: 4 });
 
 /** Ease bands in cm, as [upper bound, label]. Layering pieces need more room. */
 const BANDS = [
@@ -18,8 +33,13 @@ const BANDS = [
   [Infinity, 'oversized'],
 ];
 const LAYER_OFFSET = { jacket: 4 };
-const PREFERRED_BAND = { fitted: 'fitted', regular: 'regular', relaxed: 'relaxed' };
 const BAND_ORDER = BANDS.map(([, label]) => label);
+
+/** How much a garment can give, in cm of circumference. Conservative on purpose. */
+const STRETCH_GIVE = { none: 0, some: 4, high: 8 };
+const ADJUST_GIVE = 6;
+/** Which body parts each closure adjusts. */
+const ADJUSTS = { wrap: ['chest', 'waist'], elastic: ['waist'], drawstring: ['waist'], belt: ['waist'] };
 
 /** Which body dimensions matter for each category, and which flat measurement maps to them. */
 const DIMENSIONS = {
@@ -48,38 +68,63 @@ function lengthNote(category, length, height) {
   return null;
 }
 
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
 /**
- * @param {{category:string, pitToPit?:number, waistFlat?:number, hipsFlat?:number, length?:number}} garment
+ * @param {{category:string, pitToPit?:number, waistFlat?:number, hipsFlat?:number, length?:number, stretch?:string, adjustable?:string}} garment
  * @param {{chest?:number, waist?:number, hips?:number, height?:number, preference?:string}} body
- * @returns {{verdict:'fits'|'tight'|'loose'|'unknown', score:number|null, dimensions:object[], length:string|null, summary:string}}
+ * @returns {{outcome:'likely'|'snug'|'roomy'|'unlikely'|'unknown', label:string, dimensions:object[], missing:string[], length:string|null, details:string, summary:string}}
  */
 export function checkFit(garment, body) {
   const preference = PREFERENCES.includes(body.preference) ? body.preference : 'regular';
-  const dimensions = (DIMENSIONS[garment.category] ?? [])
+  const stretch = STRETCH.includes(garment.stretch) ? garment.stretch : 'none';
+  const adjusts = ADJUSTS[garment.adjustable] ?? [];
+  const target = BAND_ORDER.indexOf(preference);
+  const wanted = DIMENSIONS[garment.category] ?? [];
+
+  const dimensions = wanted
     .filter(([part, flat]) => garment[flat] > 0 && body[part] > 0)
     .map(([part, flat]) => {
       const ease = Math.round(garment[flat] * 2 - body[part]);
-      return { part, ease, band: bandFor(ease, garment.category) };
+      const adjustable = adjusts.includes(part);
+      const give = STRETCH_GIVE[stretch] + (adjustable ? ADJUST_GIVE : 0);
+      const band = bandFor(ease, garment.category);
+      const effective = bandFor(ease + give, garment.category);
+      return {
+        part,
+        ease,
+        band,
+        adjustable,
+        eased: give > 0 && effective !== band && BAND_ORDER.indexOf(band) < target,
+        tight: BAND_ORDER.indexOf(effective) - target,
+        // An adjustable part cinches in, so room there is not a problem.
+        loose: adjustable ? 0 : BAND_ORDER.indexOf(band) - target,
+        wontClose: effective === 'too tight',
+      };
     });
+  // Parts the garment was measured at but the shopper hasn't given, or the reverse.
+  const missing = wanted.filter(([part, flat]) => garment[flat] > 0 !== body[part] > 0).map(([part]) => part);
 
   const length = lengthNote(garment.category, garment.length, body.height);
   if (!dimensions.length) {
-    return { verdict: 'unknown', score: null, dimensions, length, details: '', summary: 'Add your measurements to check the fit.' };
+    const summary = 'Add your measurements to check the fit.';
+    return { outcome: 'unknown', label: OUTCOME_LABEL.unknown, dimensions, missing, length, details: '', summary };
   }
 
-  const target = BAND_ORDER.indexOf(PREFERRED_BAND[preference]);
-  const offsets = dimensions.map((d) => BAND_ORDER.indexOf(d.band) - target);
-  const tightest = Math.min(...offsets);
-  const loosest = Math.max(...offsets);
-  const tooTight = dimensions.some((d) => d.band === 'too tight');
+  const outcome = dimensions.some((d) => d.wontClose)
+    ? 'unlikely'
+    : dimensions.some((d) => d.tight <= -2 || (d.eased && d.band === 'too tight'))
+      ? 'snug'
+      : dimensions.some((d) => d.loose >= 2)
+        ? 'roomy'
+        : 'likely';
 
-  // Tight beats loose: you can belt a loose piece, you can't wear one that won't close.
-  const verdict = tooTight || tightest <= -2 ? 'tight' : loosest >= 2 ? 'loose' : 'fits';
-  const worst = Math.max(Math.abs(tightest), Math.abs(loosest)) + (tooTight ? 1 : 0);
-  const score = Math.max(0, 100 - worst * 30);
-
-  const parts = dimensions.map((d) => `${d.band} at the ${d.part} (${d.ease > 0 ? '+' : ''}${d.ease} cm)`);
+  // Describe the garment, not the body. A part that only fits because it gives says so.
+  const parts = dimensions.map((d) => {
+    const how = d.eased ? (d.adjustable ? 'adjusts to fit' : 'fits with stretch') : d.band;
+    return `${how} at the ${d.part} (${signed(d.ease)} cm)`;
+  });
   const details = `${parts.join(', ')}.`.replace(/^./, (c) => c.toUpperCase());
-  const lead = { fits: `Good ${preference} fit`, tight: 'Likely too tight', loose: 'Roomier than you like' }[verdict];
-  return { verdict, score, dimensions, length, details, summary: `${lead}: ${parts.join(', ')}.` };
+  const label = OUTCOME_LABEL[outcome];
+  return { outcome, label, dimensions, missing, length, details, summary: `${label}: ${parts.join(', ')}.` };
 }

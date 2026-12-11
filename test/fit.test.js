@@ -53,40 +53,67 @@ describe('fit check', () => {
     assert.equal(bandFor(10, 'jacket'), 'fitted');
   });
 
-  it('says a piece fits when ease matches the preference', () => {
+  it('says a piece is a likely fit when ease matches the preference', () => {
     const r = checkFit(tee, { chest: 90, height: 168, preference: 'regular' });
-    assert.equal(r.verdict, 'fits');
-    assert.equal(r.score, 100);
-    assert.deepEqual(r.dimensions, [{ part: 'chest', ease: 10, band: 'regular' }]);
+    assert.equal(r.outcome, 'likely');
+    assert.equal(r.label, 'Likely fit');
+    assert.equal('score' in r, false); // no uncalibrated numbers
+    assert.equal(r.dimensions[0].band, 'regular');
+    assert.equal(r.dimensions[0].ease, 10);
     assert.equal(r.length, 'hits at the hip');
   });
 
-  it('warns when a piece will not close', () => {
+  it('says unlikely when a piece will not close', () => {
     const r = checkFit(tee, { chest: 104 });
-    assert.equal(r.verdict, 'tight');
-    assert.match(r.summary, /too tight at the chest \(-4 cm\)/);
+    assert.equal(r.outcome, 'unlikely');
+    assert.match(r.summary, /too tight at the chest \(−4 cm\)/);
+  });
+
+  it('calls a close fit potentially snug rather than a fit', () => {
+    assert.equal(checkFit(tee, { chest: 100 }).outcome, 'snug'); // ease 0, wants regular
+  });
+
+  it('lets stretch turn a piece that would not close into a snug one', () => {
+    const r = checkFit({ ...tee, stretch: 'high' }, { chest: 104 });
+    assert.equal(r.outcome, 'snug');
+    assert.match(r.details, /Fits with stretch at the chest/);
+    assert.equal(checkFit({ ...tee, stretch: 'none' }, { chest: 104 }).outcome, 'unlikely');
+  });
+
+  it('treats an adjustable waist as able to take in and let out', () => {
+    const skirt = { category: 'skirt', waistFlat: 34 };
+    assert.equal(checkFit(skirt, { waist: 72 }).outcome, 'unlikely'); // 68 − 72 = −4
+    assert.equal(checkFit({ ...skirt, adjustable: 'elastic' }, { waist: 72 }).outcome, 'snug');
+    const big = { category: 'skirt', waistFlat: 50 };
+    assert.equal(checkFit(big, { waist: 70, preference: 'fitted' }).outcome, 'roomy');
+    assert.equal(checkFit({ ...big, adjustable: 'belt' }, { waist: 70, preference: 'fitted' }).outcome, 'likely');
   });
 
   it('respects a relaxed preference', () => {
     const roomy = { category: 'top', pitToPit: 56 };
-    assert.equal(checkFit(roomy, { chest: 90, preference: 'fitted' }).verdict, 'loose');
-    assert.equal(checkFit(roomy, { chest: 90, preference: 'relaxed' }).verdict, 'fits');
+    assert.equal(checkFit(roomy, { chest: 90, preference: 'fitted' }).outcome, 'roomy');
+    assert.equal(checkFit(roomy, { chest: 90, preference: 'relaxed' }).outcome, 'likely');
   });
 
   it('judges a dress by its tightest dimension', () => {
     const dress = { category: 'dress', pitToPit: 48, waistFlat: 34, hipsFlat: 50 };
     const r = checkFit(dress, { chest: 88, waist: 74, hips: 98 });
-    assert.equal(r.verdict, 'tight'); // waist: 68 − 74 = −6
+    assert.equal(r.outcome, 'unlikely'); // waist: 68 − 74 = −6
     assert.equal(r.dimensions.length, 3);
+  });
+
+  it('lists parts it could not compare', () => {
+    const dress = { category: 'dress', pitToPit: 48, waistFlat: 34, hipsFlat: 50 };
+    assert.deepEqual(checkFit(dress, { chest: 88 }).missing, ['waist', 'hips']);
   });
 
   it('asks for measurements rather than guessing', () => {
     const r = checkFit(tee, {});
-    assert.equal(r.verdict, 'unknown');
-    assert.equal(r.score, null);
+    assert.equal(r.outcome, 'unknown');
+    assert.equal(r.label, 'Not enough information');
   });
 
   it('falls back to regular for an unknown preference', () => {
-    assert.equal(checkFit(tee, { chest: 90, preference: 'baggy' }).verdict, 'fits');
+    assert.equal(checkFit(tee, { chest: 90, preference: 'baggy' }).outcome, 'likely');
   });
 });

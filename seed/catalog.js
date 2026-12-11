@@ -33,7 +33,9 @@ export const seed = {
       waistFlat: 36,
       hipsFlat: 50,
       length: 118,
-      condition: 'like new'
+      condition: 'like new',
+      stretch: 'some',
+      adjustable: 'wrap'
     },
     {
       id: 'creamknit1',
@@ -46,7 +48,8 @@ export const seed = {
       labelSize: 'L',
       pitToPit: 57,
       length: 64,
-      condition: 'good'
+      condition: 'good',
+      stretch: 'some'
     },
     {
       id: 'blktrouser',
@@ -87,7 +90,8 @@ export const seed = {
       waistFlat: 34,
       hipsFlat: 55,
       length: 75,
-      condition: 'good'
+      condition: 'good',
+      adjustable: 'elastic'
     },
     {
       id: 'bikerjkt10',
@@ -113,7 +117,8 @@ export const seed = {
       labelSize: 'L',
       pitToPit: 55,
       length: 72,
-      condition: 'well loved'
+      condition: 'well loved',
+      stretch: 'some'
     }
   ]
 };

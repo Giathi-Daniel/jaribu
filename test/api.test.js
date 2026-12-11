@@ -128,6 +128,19 @@ describe('catalog', () => {
     assert.deepEqual(new Uint8Array(image.body).slice(0, 3), JPEG.slice(0, 3));
   });
 
+  it('stores the garment passport and rejects values outside it', async () => {
+    const { auth } = await openShop();
+    const ok = await listPiece(auth, { material: '98% cotton, 2% elastane', stretch: 'some', adjustable: 'belt' });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.item.stretch, 'some');
+    assert.equal(ok.body.item.adjustable, 'belt');
+    assert.equal(ok.body.item.material, '98% cotton, 2% elastane');
+    assert.equal((await listPiece(auth, { stretch: 'infinite' })).status, 400);
+    assert.equal((await listPiece(auth, { material: '<script>' })).status, 400);
+    const plain = await listPiece(auth);
+    assert.equal(plain.body.item.stretch, 'none');
+  });
+
   it('reveals the seller WhatsApp only through a reservation link', async () => {
     const { body } = await call('items/fadedtee01/reserve', { method: 'POST', json: {} });
     assert.match(body.whatsappUrl, /^https:\/\/wa\.me\/254000000000\?text=/);
