@@ -95,6 +95,22 @@ describe('catalog', () => {
     assert.equal((await call('studio', { headers: auth })).body.shop.whatsapp, '254712345678');
   });
 
+  it("doesn't expose platform internals to sellers (response filtering)", async () => {
+    build({ clothsy: Object.assign(createDemoClothsy({ delayMs: 0 }), { demo: false, account: { credits: async () => 77 } }) });
+    const { auth } = await openShop();
+    const { body } = await call('studio', { headers: auth });
+    assert.equal(body.credits, undefined);
+    assert.doesNotMatch(JSON.stringify(body), /77|sellerKeyHash|keyVersion/);
+  });
+
+  it('removes a piece together with its stats', async () => {
+    const { auth } = await openShop();
+    const { id } = (await listPiece(auth)).body.item;
+    await call(`items/${id}`);
+    assert.equal((await call(`items/${id}`, { method: 'DELETE', headers: auth })).status, 200);
+    assert.equal((await call(`items/${id}`)).status, 404);
+  });
+
   it('rejects a taken handle', async () => {
     await openShop();
     assert.equal((await call('shops', { method: 'POST', json: { handle: 'mama-thrift', name: 'X Y', whatsapp: '0712345678' } })).status, 409);
@@ -422,6 +438,25 @@ describe('model shots', () => {
     assert.match(item.modelImageUrl, /^\/api\/images\/[A-Za-z0-9]{14}$/);
     const image = await call(item.modelImageUrl.replace('/api/', ''));
     assert.deepEqual(new Uint8Array(image.body).slice(0, 3), new Uint8Array([0xff, 0xd8, 0xff]));
+  });
+
+  it('saves a model shot whose result URL redirects to a storage CDN', async () => {
+    const jpeg = JPEG;
+    const live = Object.assign(createDemoClothsy({ delayMs: 0 }), { demo: false });
+    const retrieve = live.tryons.retrieve;
+    live.tryons.retrieve = async (id) => ({ ...(await retrieve(id)), resultUrl: 'https://results.example/r/1' });
+    const fetchImpl = async () => Object.assign(new Response(jpeg, { headers: { 'content-type': 'image/jpeg' } }), {});
+    const redirected = async (url, init) => {
+      assert.equal(init.redirect, 'follow');
+      const res = await fetchImpl(url, init);
+      Object.defineProperty(res, 'url', { value: 'https://cdn.results.example/r/1.jpg' });
+      return res;
+    };
+    build({ clothsy: live, app: { fetchImpl: redirected } });
+    const auth = await sellerSession();
+    await call('studio/model', { method: 'POST', form: photoForm({ consent: true, adult: true }), headers: auth });
+    const done = await poll(await call('items/floralwrap/model-shot', { method: 'POST', headers: auth }));
+    assert.equal(done.saved, true);
   });
 
   it("refuses model shots on another seller's piece and without consent", async () => {

@@ -235,7 +235,7 @@ function render() {
 renderChrome({ back: { href: href.home(), label: 'Back' } });
 mount(main, h('div', { class: 'item item--skeleton', 'aria-busy': 'true' }, h('div', { class: 'media card--skeleton' })));
 
-api(`items/${encodeURIComponent(id)}`)
+(id ? api(`items/${encodeURIComponent(id)}`) : Promise.reject(Object.assign(new Error('Not found'), { status: 404 })))
   .then(({ item, shop }) => {
     Object.assign(state, { item, shop });
     document.title = `${item.title} · ${shop.name} · Jaribu`;

@@ -26,9 +26,23 @@ function build(env) {
   return createAppFromConfig(config, { store: createStore(config), clothsy: createClothsy(config), seed, readStatic, version });
 }
 
+/** Listing photos never change (new photo = new id), so they're served from Cloudflare's edge cache. */
+const IMAGE_PATH = /^\/api\/images\/[A-Za-z0-9]{14}$/;
+
+async function cachedImage(request, ctx, handle) {
+  const cache = caches.default;
+  const key = new Request(new URL(request.url).toString(), { method: 'GET' });
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const response = await handle(request);
+  if (response.status === 200) ctx.waitUntil(cache.put(key, response.clone()));
+  return response;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     app ??= build(env);
+    if (request.method === 'GET' && IMAGE_PATH.test(new URL(request.url).pathname)) return cachedImage(request, ctx, app);
     return app(request);
   },
 };

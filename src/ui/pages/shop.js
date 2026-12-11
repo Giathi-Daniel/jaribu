@@ -35,6 +35,6 @@ function render(shop, items) {
 
 renderChrome({ back: { href: href.home(), label: 'Home' } });
 skeletonGrid(main);
-api(`shops/${encodeURIComponent(handle)}`)
+(handle ? api(`shops/${encodeURIComponent(handle)}`) : Promise.reject(Object.assign(new Error('Not found'), { status: 404 })))
   .then(({ shop, items }) => render(shop, items))
   .catch((error) => errorState(main, error.status === 404 ? 'This shop does not exist.' : error.message));
