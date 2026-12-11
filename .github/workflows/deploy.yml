@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tryon:
+        description: Also run one real try-on in the smoke test (spends one credit)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -111,3 +116,21 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  smoke:
+    name: Smoke test (live)
+    needs: [api, site]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Site URL
+        run: echo "SITE_URL=https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${{ github.event.repository.name }}" >> "$GITHUB_ENV"
+      # Give the Pages CDN a moment to serve the new build.
+      - run: sleep 20
+      - run: node scripts/smoke.mjs
+        env:
+          API_URL: ${{ vars.API_URL }}
+          SMOKE_TRYON: ${{ inputs.tryon && '1' || '0' }}
