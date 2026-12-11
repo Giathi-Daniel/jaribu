@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { createSessions, SESSION_TTL_SECONDS } from '../lib/sessions.js';
-import { signTryOn, verifyTryOn } from '../lib/security.js';
+import { createTryOnTokens } from '../lib/security.js';
 import { validate } from '../lib/gateway/schema.js';
 
 describe('seller sessions (JWT)', () => {
@@ -44,10 +44,12 @@ describe('seller sessions (JWT)', () => {
 describe('try-on capability tokens', () => {
   it('verifies, then expires', () => {
     const now = Date.UTC(2026, 11, 10);
-    const token = signTryOn('tryon_1', 60, now);
-    assert.equal(verifyTryOn('tryon_1', token, now + 59_000), true);
-    assert.equal(verifyTryOn('tryon_1', token, now + 61_000), false);
-    assert.equal(verifyTryOn('tryon_2', token, now), false);
+    const tokens = createTryOnTokens('secret');
+    const token = tokens.sign('tryon_1', 60, now);
+    assert.equal(tokens.verify('tryon_1', token, now + 59_000), true);
+    assert.equal(tokens.verify('tryon_1', token, now + 61_000), false);
+    assert.equal(tokens.verify('tryon_2', token, now), false);
+    assert.equal(createTryOnTokens('other').verify('tryon_1', token, now), false);
   });
 });
 

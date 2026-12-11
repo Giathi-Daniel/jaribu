@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, it } from 'node:test';
-import { createApp, readPublicImage } from '../lib/app.js';
+import { createApp } from '../lib/app.js';
 import { createDemoClothsy } from '../lib/clothsy.js';
 import { createMemoryStore } from '../lib/store/memory.js';
+import { seed } from '../seed/catalog.js';
+import { readPublicImage } from '../server/node.js';
 
-const seed = JSON.parse(await readFile(new URL('../seed/catalog.json', import.meta.url), 'utf8'));
 const JPEG = new Uint8Array(await readFile(new URL('../public/seed/faded-tee.jpg', import.meta.url)));
 const LIMITS = {
   tryonsPerDeviceHour: 2,
@@ -28,7 +29,17 @@ let clothsy;
 const build = (overrides = {}) => {
   let t = 1_000_000;
   clothsy = overrides.clothsy ?? createDemoClothsy({ delayMs: 0, now: () => t++ });
-  app = createApp({ store: createMemoryStore(), clothsy, limits: { ...LIMITS, ...overrides.limits }, seed, demoSellerKey: DEMO_KEY, tokenSecret: 'test-secret' });
+  app = createApp({
+    store: createMemoryStore(),
+    clothsy,
+    limits: { ...LIMITS, ...overrides.limits },
+    seed,
+    readStatic: readPublicImage,
+    demoSellerKey: DEMO_KEY,
+    tokenSecret: 'test-secret',
+    allowedOrigins: ['https://shop.example'],
+    ...overrides.app,
+  });
 };
 
 const call = (path, { method = 'GET', json, raw, form, headers = {} } = {}) => {
@@ -102,7 +113,7 @@ describe('catalog', () => {
   });
 
   it('reveals the seller WhatsApp only through a reservation link', async () => {
-    const { body } = await call('items/fadedtee01/reserve', { method: 'POST' });
+    const { body } = await call('items/fadedtee01/reserve', { method: 'POST', json: {} });
     assert.match(body.whatsappUrl, /^https:\/\/wa\.me\/254000000000\?text=/);
     assert.match(decodeURIComponent(body.whatsappUrl), /Faded graphic tee.*KES 450/);
   });
@@ -268,6 +279,10 @@ describe('try-on', () => {
       assert.equal(again.status, 200);
       assert.equal(again.body.cached, true);
     }
+    // A cached result still carries a live handle, so the shopper can complete the look from it.
+    const cached = await tryOn();
+    assert.equal(cached.body.id, start.body.id);
+    assert.equal((await call(`tryons/${cached.body.id}/layers`, { method: 'POST', json: { t: cached.body.token, itemId: 'blktrouser' } })).status, 202);
   });
 
   it('enforces the per-device limit and refunds it when a try-on fails', async () => {
@@ -301,5 +316,118 @@ describe('try-on', () => {
     const { body } = await call('sessions', { method: 'POST', json: { sellerKey: DEMO_KEY } });
     assert.equal((await call('items/fadedtee01', { method: 'PATCH', json: { status: 'sold' }, headers: bearer(body.session.token) })).status, 200);
     assert.equal((await tryOn()).status, 410);
+  });
+});
+
+const poll = async (start) => (await call(`tryons/${start.body.id}?t=${start.body.token}`)).body;
+const sellerSession = async (key = DEMO_KEY) => bearer((await call('sessions', { method: 'POST', json: { sellerKey: key } })).body.session.token);
+
+describe('CORS and client identity', () => {
+  it('answers preflight only for allowed origins', async () => {
+    const ok = await call('shops', { method: 'OPTIONS', headers: { origin: 'https://shop.example', 'access-control-request-method': 'POST' } });
+    assert.equal(ok.status, 204);
+    assert.equal(ok.headers.get('access-control-allow-origin'), 'https://shop.example');
+    assert.match(ok.headers.get('access-control-allow-headers'), /authorization/);
+    const evil = await call('shops', { method: 'OPTIONS', headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST' } });
+    assert.equal(evil.status, 403);
+    assert.equal(evil.headers.get('access-control-allow-origin'), null);
+  });
+
+  it('refuses requests from other sites outright, which also stops cross-site request forgery', async () => {
+    const res = await call('items/fadedtee01/reserve', { method: 'POST', json: {}, headers: { origin: 'https://evil.example' } });
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, 'ORIGIN_NOT_ALLOWED');
+  });
+
+  it('serves allowed and same-origin callers, echoing only the allowed origin', async () => {
+    const cross = await call('shops/kona-thrift', { headers: { origin: 'https://shop.example' } });
+    assert.equal(cross.headers.get('access-control-allow-origin'), 'https://shop.example');
+    const same = await call('shops/kona-thrift', { headers: { origin: 'http://localhost' } });
+    assert.equal(same.status, 200);
+    assert.equal(same.headers.get('access-control-allow-origin'), null);
+  });
+
+  it("can't be dodged by spoofing X-Forwarded-For when the platform IP header is used", async () => {
+    build({ limits: { requestsPerIpMinute: 2 }, app: { ipHeader: 'cf-connecting-ip' } });
+    const statuses = [];
+    for (let i = 0; i < 3; i++) {
+      statuses.push((await call('health', { headers: { 'cf-connecting-ip': '203.0.113.9', 'x-forwarded-for': `10.0.0.${i}` } })).status);
+    }
+    assert.deepEqual(statuses, [200, 200, 429]);
+  });
+
+  it('builds absolute image links for a site and API on different hosts', async () => {
+    build({ app: { siteUrl: 'https://site.example/jaribu', apiUrl: 'https://api.example' } });
+    const { body } = await call('shops/kona-thrift');
+    assert.equal(body.items.find((i) => i.id === 'fadedtee01').imageUrl, 'https://site.example/jaribu/seed/faded-tee.jpg');
+    const { auth } = await openShop();
+    assert.match((await listPiece(auth)).body.item.imageUrl, /^https:\/\/api\.example\/api\/images\/[A-Za-z0-9]{14}$/);
+  });
+});
+
+describe('complete the look', () => {
+  it('layers a second piece from the same shop onto a finished try-on', async () => {
+    const first = await tryOn();
+    assert.equal((await poll(first)).status, 'success');
+    const layered = await call(`tryons/${first.body.id}/layers`, { method: 'POST', json: { t: first.body.token, itemId: 'blktrouser' } });
+    assert.equal(layered.status, 202);
+    const done = await poll(layered);
+    assert.equal(done.status, 'success');
+    assert.deepEqual(done.items, ['fadedtee01', 'blktrouser']);
+  });
+
+  it("can't build on someone else's try-on, an unfinished one, or the same piece twice", async () => {
+    const first = await tryOn();
+    const forged = `${first.body.token.split('.')[0]}.${'A'.repeat(43)}`;
+    assert.equal((await call(`tryons/${first.body.id}/layers`, { method: 'POST', json: { t: forged, itemId: 'blktrouser' } })).status, 404);
+    assert.equal((await call(`tryons/${first.body.id}/layers`, { method: 'POST', json: { t: first.body.token, itemId: 'blktrouser' } })).status, 404, 'not finished yet');
+    await poll(first);
+    const again = await call(`tryons/${first.body.id}/layers`, { method: 'POST', json: { t: first.body.token, itemId: 'fadedtee01' } });
+    assert.equal(again.body.code, 'ALREADY_IN_LOOK');
+  });
+
+  it('keeps a look to one shop', async () => {
+    const { auth } = await openShop();
+    const other = (await listPiece(auth)).body.item.id;
+    const first = await tryOn();
+    await poll(first);
+    const res = await call(`tryons/${first.body.id}/layers`, { method: 'POST', json: { t: first.body.token, itemId: other } });
+    assert.equal(res.body.code, 'DIFFERENT_SHOP');
+  });
+
+  it('reserves a whole look in one WhatsApp message with the total', async () => {
+    const { body } = await call('items/fadedtee01/reserve', { method: 'POST', json: { with: ['blktrouser'] } });
+    const text = decodeURIComponent(body.whatsappUrl);
+    assert.match(text, /reserve this look \(KES 1,400 total\)/);
+    assert.match(text, /Faded graphic tee[\s\S]*Black high-waist trousers/);
+    assert.equal((await call('items/fadedtee01/reserve', { method: 'POST', json: { with: ['a', 'b', 'c'] } })).status, 400, 'look size capped');
+  });
+});
+
+describe('model shots', () => {
+  it("turns a seller's flat-lay into a saved on-model photo", async () => {
+    const auth = await sellerSession();
+    assert.equal((await call('items/floralwrap/model-shot', { method: 'POST', headers: auth })).body.code, 'MODEL_PHOTO_REQUIRED');
+
+    const form = photoForm({ consent: true, adult: true });
+    const model = await call('studio/model', { method: 'POST', form, headers: auth });
+    assert.equal(model.status, 201);
+    assert.equal((await call('studio', { headers: auth })).body.modelPhoto.ready, true);
+
+    const shot = await call('items/floralwrap/model-shot', { method: 'POST', headers: auth });
+    assert.equal(shot.status, 202);
+    const done = await poll(shot);
+    assert.equal(done.saved, true);
+    const { item } = (await call('items/floralwrap')).body;
+    assert.match(item.modelImageUrl, /^\/api\/images\/[A-Za-z0-9]{14}$/);
+    const image = await call(item.modelImageUrl.replace('/api/', ''));
+    assert.deepEqual(new Uint8Array(image.body).slice(0, 3), new Uint8Array([0xff, 0xd8, 0xff]));
+  });
+
+  it("refuses model shots on another seller's piece and without consent", async () => {
+    const { auth } = await openShop();
+    assert.equal((await call('items/floralwrap/model-shot', { method: 'POST', headers: auth })).status, 404);
+    const res = await call('studio/model', { method: 'POST', form: photoForm({ consent: false, adult: true }), headers: auth });
+    assert.equal(res.body.code, 'CONSENT_REQUIRED');
   });
 });

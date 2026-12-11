@@ -1,12 +1,15 @@
 import { api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { fmtKES, sizeBadge, STATUS_LABEL } from '../lib/format.js';
-import { renderChrome } from '../lib/layout.js';
+import { announce, renderChrome } from '../lib/layout.js';
+import { href, shareUrl } from '../lib/links.js';
+import { preparePhoto } from '../lib/photo.js';
 import { acceptSession, hasSession, rememberKey, sellerApi, signIn, signOut } from '../lib/seller.js';
+import { followTryOn } from '../lib/tryon-client.js';
 import { createPieceForm } from '../views/piece-form.js';
 
 const main = document.getElementById('main');
-const state = { studio: null, newKey: null, notice: null };
+const state = { studio: null, newKey: null, notice: null, shooting: null };
 
 const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 
@@ -28,7 +31,7 @@ function welcome(error) {
     h('h2', {}, 'Open your shop'),
     h('p', { class: 'muted' }, 'Free. No password: you get a seller key instead.'),
     h('label', { class: 'field' }, h('span', {}, 'Shop name'), h('input', { name: 'name', class: 'input', maxlength: 40, required: true, placeholder: 'e.g. Mama Njeri Thrift' })),
-    h('label', { class: 'field' }, h('span', {}, 'Shop link'), h('span', { class: 'unit unit--prefix' }, h('span', {}, '/s/'), h('input', { name: 'handle', maxlength: 30, required: true, pattern: '[a-z0-9-]{3,30}' }))),
+    h('label', { class: 'field' }, h('span', {}, 'Shop link'), h('span', { class: 'unit unit--prefix' }, h('span', {}, 'shop/'), h('input', { name: 'handle', maxlength: 30, required: true, pattern: '[a-z0-9-]{3,30}' }))),
     h('label', { class: 'field' }, h('span', {}, 'WhatsApp number', h('small', {}, ' · buyers reserve here')), h('input', { name: 'whatsapp', class: 'input', type: 'tel', inputmode: 'tel', required: true, placeholder: '+254 7XX XXX XXX' })),
     h('label', { class: 'field' }, h('span', {}, 'City'), h('input', { name: 'city', class: 'input', maxlength: 40, value: 'Nairobi' })),
     error?.form === 'create' ? h('p', { class: 'alert', role: 'alert' }, error.message) : null,
@@ -95,16 +98,28 @@ function keyBanner() {
 }
 
 function pieceRow(item) {
-  const link = `${location.origin}/i/${item.id}`;
+  const link = shareUrl(href.item(item.id));
   const stats = item.stats ?? {};
   return h('li', { class: 'piece' },
-    h('img', { src: item.imageUrl, alt: '', loading: 'lazy' }),
+    h('div', { class: 'piece__thumbs' },
+      h('img', { src: item.imageUrl, alt: '', loading: 'lazy' }),
+      item.modelImageUrl ? h('img', { src: item.modelImageUrl, alt: `Model shot of ${item.title}`, loading: 'lazy' }) : null,
+    ),
     h('div', { class: 'piece__info' },
       h('strong', {}, item.title),
       h('span', { class: 'muted' }, `${fmtKES(item.priceKES)} · ${sizeBadge(item)}`),
       h('span', { class: 'piece__stats' }, `${stats.views ?? 0} views · ${stats.tryons ?? 0} try-ons · ${stats.reserves ?? 0} reservations`),
     ),
     h('div', { class: 'piece__actions' },
+      state.studio.modelPhoto?.ready
+        ? h('button', {
+            type: 'button',
+            class: 'btn btn--ghost btn--sm',
+            disabled: Boolean(state.shooting),
+            'aria-label': `${item.modelImageUrl ? 'Redo' : 'Make'} model shot of ${item.title}`,
+            onClick: () => modelShot(item),
+          }, state.shooting === item.id ? 'Creating…' : item.modelImageUrl ? 'Redo model shot' : 'Model shot')
+        : null,
       h('select', { class: 'input input--sm', 'aria-label': `Status of ${item.title}`, onChange: (e) => updateStatus(item, e.target.value) },
         Object.entries(STATUS_LABEL).map(([value, label]) => h('option', { value, selected: item.status === value }, label))),
       h('button', { type: 'button', class: 'btn btn--ghost btn--sm', 'aria-label': `Copy link to ${item.title}`, onClick: (e) => copy(link, e.currentTarget) }, 'Copy link'),
@@ -145,6 +160,74 @@ async function rotateKey() {
   }
 }
 
+async function modelShot(item) {
+  state.shooting = item.id;
+  render();
+  announce(`Creating a model shot of ${item.title}. This takes about a minute.`);
+  try {
+    const started = await sellerApi(`items/${item.id}/model-shot`, { method: 'POST' });
+    await followTryOn(started);
+    state.shooting = null;
+    await load(`Model shot saved for “${item.title}”. Buyers see it as “On model”.`);
+  } catch (err) {
+    state.shooting = null;
+    await load(err.message);
+  }
+}
+
+/** Seller's own photo for model shots: held by the try-on provider for 24 h, never by Jaribu. */
+function modelPanel() {
+  const { modelPhoto } = state.studio;
+  let photo = null;
+  const preview = h('span', { class: 'muted' }, 'No photo chosen');
+  const submit = h('button', { type: 'submit', class: 'btn btn--primary', disabled: true }, modelPhoto.ready ? 'Replace photo' : 'Use this photo');
+  const checks = { adult: false, consent: false };
+  const ready = () => { submit.disabled = !(photo && checks.adult && checks.consent); };
+  const check = (key, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', onChange: (e) => { checks[key] = e.target.checked; ready(); } }), h('span', {}, text));
+
+  const form = h('form', { class: 'form model-form' },
+    h('label', { class: 'btn btn--ghost btn--sm', for: 'model-photo' }, icon('camera', { size: 18 }), 'Choose photo'),
+    h('input', { id: 'model-photo', type: 'file', accept: 'image/*', class: 'visually-hidden', onChange: async (e) => {
+      try {
+        photo = await preparePhoto(e.target.files[0]);
+        preview.textContent = 'Photo ready';
+      } catch (err) {
+        photo = null;
+        preview.textContent = err.message;
+      }
+      ready();
+    } }),
+    preview,
+    check('adult', "I'm 18+ and this is a photo of me."),
+    check('consent', 'Use it to create model shots of my pieces.'),
+    submit,
+  );
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    submit.textContent = 'Uploading…';
+    const data = new FormData();
+    data.set('consent', 'true');
+    data.set('adult', 'true');
+    data.set('photo', photo.blob, 'model.jpg');
+    try {
+      await sellerApi('studio/model', { method: 'POST', form: data });
+      await load('Model photo ready. Tap “Model shot” on any piece.');
+    } catch (err) {
+      await load(err.message);
+    }
+  });
+
+  const until = modelPhoto.ready ? new Date(modelPhoto.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+  return h('section', { class: 'panel', 'aria-labelledby': 'model-title' },
+    h('h2', { id: 'model-title' }, 'Model shots'),
+    h('p', { class: 'hint' }, 'Turn any flat-lay into a photo of the piece being worn, using one photo of yourself.'),
+    modelPhoto.ready ? h('p', { class: 'notice notice--inline' }, `Model photo ready until ${until}.`) : null,
+    form,
+    h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Your photo is kept by the try-on provider for 24 hours only, not by Jaribu.'),
+  );
+}
+
 const pieceForm = createPieceForm({
   onSubmit: async (fields, blob) => {
     const form = new FormData();
@@ -157,7 +240,7 @@ const pieceForm = createPieceForm({
 
 function render() {
   const { shop, items, tryons, mode } = state.studio;
-  const shopLink = `${location.origin}/s/${shop.handle}`;
+  const shopLink = shareUrl(href.shop(shop.handle));
   const pct = Math.min(100, Math.round((tryons.usedToday / Math.max(1, tryons.dailyAllowance)) * 100));
   const meter = h('i', {});
   meter.style.width = `${pct}%`;
@@ -185,6 +268,7 @@ function render() {
         mode === 'demo' ? h('p', { class: 'fineprint' }, 'Demo mode') : null,
       ),
     ),
+    modelPanel(),
     h('section', { class: 'band band--tight' },
       h('h2', {}, 'Your pieces'),
       items.length

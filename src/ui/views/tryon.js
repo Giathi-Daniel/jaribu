@@ -1,11 +1,7 @@
-import { api, ApiError } from '../lib/api.js';
+import { api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { preparePhoto } from '../lib/photo.js';
-
-const POLL_MS = 2000;
-const MAX_POLLS = 60; // two minutes; the API usually answers in under one
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { followTryOn } from '../lib/tryon-client.js';
 
 /**
  * Try-on sheet: choose a photo → agree → run → result.
@@ -92,19 +88,11 @@ export function createTryOn({ item, onResult }) {
       form.set('adult', String(agree.adult));
       form.set('consent', String(agree.consent));
       form.set('photo', photo.blob, 'photo.jpg');
-      let result = await api('tryons', { method: 'POST', form });
+      const started = await api('tryons', { method: 'POST', form });
       progress(1);
-
-      for (let i = 0; result.status === 'pending' && i < MAX_POLLS; i++) {
-        await sleep(POLL_MS);
-        if (i === 8) progress(2);
-        const next = await api(`tryons/${encodeURIComponent(result.id)}?t=${encodeURIComponent(result.token)}`);
-        result = { ...result, ...next };
-      }
-      if (result.status !== 'success') throw new ApiError(504, { error: 'This is taking longer than usual. Please try again in a moment.' });
-
+      const result = await followTryOn(started, { onTick: (i) => i === 8 && progress(2) });
       close();
-      onResult({ url: result.resultUrl, demo: result.demo, cached: result.cached });
+      onResult(result);
     } catch (error) {
       choose({ message: error.message, tip: error.tip });
     }
