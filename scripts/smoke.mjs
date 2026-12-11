@@ -44,7 +44,8 @@ await check('home page serves the app shell with a strict CSP', async () => {
   const html = await res.text();
   assert.equal(res.status, 200);
   assert.match(html, /http-equiv="Content-Security-Policy"/);
-  assert.match(html, new RegExp(`connect-src &#39;self&#39; ${API.replace(/[.]/g, '\\.')}`));
+  // Plain substring match: building a RegExp from the URL would need full escaping.
+  assert.ok(html.includes(`connect-src &#39;self&#39; ${API}`), 'CSP allows the API origin');
 });
 for (const page of ['shop/', 'item/', 'studio/']) {
   await check(`${page} exists`, async () => assert.equal((await fetch(`${SITE}/${page}`)).status, 200));
