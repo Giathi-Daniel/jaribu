@@ -1,5 +1,5 @@
 # Cloudflare Worker for the Jaribu API. Deployed by .github/workflows/deploy.yml.
-# Secrets (CLOTHSY_API_KEY, TOKEN_SECRET, KV_REST_API_URL, KV_REST_API_TOKEN, DEMO_SELLER_KEY)
+# Secrets (TOKEN_SECRET, KV_REST_API_URL, KV_REST_API_TOKEN, and optionally CLOTHSY_API_KEY, DEMO_SELLER_KEY)
 # are pushed from GitHub repository secrets on deploy; never put them in this file.
 name = "jaribu-api"
 main = "worker/index.js"
