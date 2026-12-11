@@ -56,17 +56,25 @@ jobs:
             --var PUBLIC_API_URL:${{ vars.API_URL }}
             --var DEMO_WHATSAPP:${{ vars.DEMO_WHATSAPP || '254000000000' }}
           secrets: |
-            CLOTHSY_API_KEY
             TOKEN_SECRET
             KV_REST_API_URL
             KV_REST_API_TOKEN
-            DEMO_SELLER_KEY
         env:
-          CLOTHSY_API_KEY: ${{ secrets.CLOTHSY_API_KEY }}
           TOKEN_SECRET: ${{ secrets.TOKEN_SECRET }}
           KV_REST_API_URL: ${{ secrets.KV_REST_API_URL }}
           KV_REST_API_TOKEN: ${{ secrets.KV_REST_API_TOKEN }}
+      # Optional: without CLOTHSY_API_KEY the API runs in demo mode.
+      - name: Optional secrets
+        run: |
+          for name in CLOTHSY_API_KEY DEMO_SELLER_KEY; do
+            if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name"; fi
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOTHSY_API_KEY: ${{ secrets.CLOTHSY_API_KEY }}
           DEMO_SELLER_KEY: ${{ secrets.DEMO_SELLER_KEY }}
+          WRANGLER_SEND_METRICS: 'false'
 
   site:
     name: Site → GitHub Pages
