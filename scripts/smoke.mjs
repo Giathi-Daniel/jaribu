@@ -4,6 +4,7 @@
  *
  * Read-only by default: it creates no shops and, in live mode, spends no credits.
  * Set SMOKE_TRYON=1 to also run one real try-on (costs one credit in live mode).
+ * When the deployment uses access codes, SMOKE_ACCESS_CODE supplies one.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -60,6 +61,14 @@ await check('demo shop photos are served', async () => {
 console.log('\nAPI');
 const health = await jsonOf(await call('health'));
 await check('health is ok', async () => assert.equal(health.body?.ok, true));
+const ACCESS = process.env.SMOKE_ACCESS_CODE ? { 'x-access-code': process.env.SMOKE_ACCESS_CODE } : {};
+if (health.body?.access === 'code') {
+  await check('generation without a code is refused', async () => {
+    const res = await jsonOf(await call('tryons', { method: 'POST', body: new FormData() }));
+    assert.equal(res.status, 403);
+    assert.equal(res.body?.code, 'ACCESS_REQUIRED');
+  });
+}
 console.log(`      mode: ${health.body?.mode}`);
 
 await check('OpenAPI 3.1 contract is published', async () => {
@@ -143,7 +152,8 @@ await check('errors expose no stack traces or server internals', async () => {
 });
 
 // ------------------------------------------------------------------ try-on
-if (health.body?.mode === 'demo' || process.env.SMOKE_TRYON === '1') {
+const canTry = health.body?.access !== 'code' || Boolean(process.env.SMOKE_ACCESS_CODE);
+if (canTry && (health.body?.mode === 'demo' || process.env.SMOKE_TRYON === '1')) {
   console.log(`\nTry-on (${health.body?.mode} mode)`);
   await check('a try-on starts, polls with its token and finishes', async () => {
     const photo = await readFile(new URL('../public/seed/striped-shirt.jpg', import.meta.url));
@@ -152,7 +162,7 @@ if (health.body?.mode === 'demo' || process.env.SMOKE_TRYON === '1') {
     form.set('consent', 'true');
     form.set('adult', 'true');
     form.set('photo', new Blob([photo], { type: 'image/jpeg' }), 'photo.jpg');
-    let result = (await jsonOf(await call('tryons', { method: 'POST', body: form }))).body;
+    let result = (await jsonOf(await call('tryons', { method: 'POST', body: form, headers: ACCESS }))).body;
     assert.ok(result?.status, JSON.stringify(result));
     for (let i = 0; result.status === 'pending' && i < 45; i++) {
       await new Promise((r) => setTimeout(r, 2000));
