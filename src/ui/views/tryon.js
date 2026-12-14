@@ -1,4 +1,4 @@
-import { api } from '../lib/api.js';
+import { accessCode, api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
 import { preparePhoto } from '../lib/photo.js';
 import { followTryOn } from '../lib/tryon-client.js';
@@ -68,6 +68,27 @@ export function createTryOn({ item, onResult }) {
     );
   }
 
+  /** Live try-on can be limited to invited testers (judges, pilot shoppers) to protect credits. */
+  function askCode(error) {
+    const input = h('input', { name: 'access', class: 'input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', required: true, minlength: 12, maxlength: 128 });
+    const form = h('form', {
+      class: 'sheet__body',
+      onSubmit: (e) => {
+        e.preventDefault();
+        accessCode.set(input.value.trim());
+        run();
+      },
+    },
+      h('p', {}, 'Live try-on is open to invited testers while Jaribu is in pilot.'),
+      error.code === 'ACCESS_DENIED' ? h('p', { class: 'alert', role: 'alert' }, error.message) : null,
+      h('label', { class: 'field' }, 'Access code', input),
+      h('button', { type: 'submit', class: 'btn btn--primary btn--block' }, 'Continue'),
+      h('p', { class: 'fineprint' }, 'You can still check the fit with your measurements without a code.'),
+    );
+    mount(dialog, header('Access code'), form);
+    input.focus();
+  }
+
   function progress(stage) {
     const stages = ['Uploading your photo', 'Dressing you in the piece', 'Finishing touches'];
     mount(dialog,
@@ -94,6 +115,10 @@ export function createTryOn({ item, onResult }) {
       close();
       onResult(result);
     } catch (error) {
+      if (error.code === 'ACCESS_REQUIRED' || error.code === 'ACCESS_DENIED') {
+        accessCode.clear();
+        return askCode(error);
+      }
       choose({ message: error.message, tip: error.tip });
     }
   }

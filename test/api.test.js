@@ -19,6 +19,8 @@ const LIMITS = {
   requestsPerIpMinute: 1000,
   loginsPerIpWindow: 3,
   creditReserve: 5,
+  generationsPerCodeDay: 2,
+  accessAttemptsPerIpHour: 4,
 };
 const DEVICE = 'device_aaaaaaaaaaaaaaaa';
 const DEMO_KEY = `jk_${'d'.repeat(32)}`;
@@ -78,7 +80,7 @@ beforeEach(() => build());
 
 describe('catalog', () => {
   it('reports demo mode when no API key is configured', async () => {
-    assert.deepEqual((await call('health')).body, { ok: true, mode: 'demo' });
+    assert.deepEqual((await call('health')).body, { ok: true, mode: 'demo', access: 'open' });
   });
 
   it('serves the seeded demo shop without leaking the seller number', async () => {
@@ -355,6 +357,51 @@ describe('try-on', () => {
 
 const poll = async (start) => (await call(`tryons/${start.body.id}?t=${start.body.token}`)).body;
 const sellerSession = async (key = DEMO_KEY) => bearer((await call('sessions', { method: 'POST', json: { sellerKey: key } })).body.session.token);
+
+describe('access codes', () => {
+  const CODE = 'judge-code-0123456789';
+  const withCodes = () => build({ app: { accessCodes: `judges:${CODE}` } });
+
+  it('leaves generation open when no codes are configured', async () => {
+    assert.equal((await tryOn()).status, 202);
+    assert.equal((await call('health')).body.access, 'open');
+  });
+
+  it('asks for a code, refuses a wrong one and accepts the right one', async () => {
+    withCodes();
+    assert.equal((await call('health')).body.access, 'code');
+    assert.equal((await tryOn()).body.code, 'ACCESS_REQUIRED');
+    assert.equal((await tryOn({}, { 'x-access-code': 'not-the-right-code' })).body.code, 'ACCESS_DENIED');
+    assert.equal((await tryOn({}, { 'x-access-code': CODE })).status, 202);
+  });
+
+  it('caps each code per day', async () => {
+    withCodes();
+    const other = { itemId: 'denimjkt90' };
+    assert.equal((await tryOn({}, { 'x-access-code': CODE })).status, 202);
+    assert.equal((await tryOn(other, { 'x-access-code': CODE })).status, 202);
+    assert.equal((await tryOn({ itemId: 'creamknit1' }, { 'x-access-code': CODE })).status, 429);
+  });
+
+  it('throttles guessing per IP', async () => {
+    withCodes();
+    for (let i = 0; i < 4; i++) assert.equal((await tryOn({}, { 'x-access-code': `guess-${i}-xxxxxxxxxx` })).status, 403);
+    assert.equal((await tryOn({}, { 'x-access-code': CODE })).status, 429);
+  });
+
+  it('gates model shots as well, and documents the header', async () => {
+    withCodes();
+    const spec = (await call('openapi.json')).body;
+    assert.deepEqual(spec.paths['/tryons'].post.security, [{ accessCode: [] }]);
+    assert.deepEqual(spec.paths['/items/{id}/model-shot'].post.security, [{ sellerSession: [], accessCode: [] }]);
+    assert.deepEqual(spec.paths['/shops/{handle}'].get.security, []);
+  });
+
+  it('rejects malformed configuration at start-up', () => {
+    assert.throws(() => build({ app: { accessCodes: 'judges:short' } }), /at least 12/);
+    assert.throws(() => build({ app: { accessCodes: 'Bad Label:judge-code-0123456789' } }), /label/);
+  });
+});
 
 describe('CORS and client identity', () => {
   it('answers preflight only for allowed origins', async () => {

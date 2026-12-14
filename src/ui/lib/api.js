@@ -22,8 +22,18 @@ export class ApiError extends Error {
   }
 }
 
+const ACCESS_KEY = 'jaribu.access';
+export const accessCode = {
+  get: () => readLocal(ACCESS_KEY),
+  set: (code) => writeLocal(ACCESS_KEY, code),
+  clear: () => writeLocal(ACCESS_KEY, null),
+};
+
 export async function api(path, { method = 'GET', json, form, bearer } = {}) {
   const headers = { 'x-device-id': deviceId() };
+  // Only requests that change something can spend credits, so reads never carry the code.
+  const code = method !== 'GET' ? accessCode.get() : null;
+  if (code) headers['x-access-code'] = code;
   if (bearer) headers.authorization = `Bearer ${bearer}`;
   let body;
   if (json) {
