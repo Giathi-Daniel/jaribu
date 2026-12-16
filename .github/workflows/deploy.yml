@@ -108,7 +108,7 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           API_URL: ${{ vars.API_URL }}
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
