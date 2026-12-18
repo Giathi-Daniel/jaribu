@@ -166,7 +166,7 @@ const canTry = health.body?.access !== 'code' || Boolean(process.env.SMOKE_ACCES
 if (canTry && (health.body?.mode === 'demo' || process.env.SMOKE_TRYON === '1')) {
   console.log(`\nTry-on (${health.body?.mode} mode)`);
   await check('a try-on starts, polls with its token and finishes', async () => {
-    const photo = await readFile(new URL('../public/seed/striped-shirt.jpg', import.meta.url));
+    const photo = await readFile(new URL('../public/samples/model.jpg', import.meta.url));
     const form = new FormData();
     form.set('itemId', shop.items.find((i) => i.status === 'available').id);
     form.set('consent', 'true');
