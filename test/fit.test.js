@@ -117,3 +117,15 @@ describe('fit check', () => {
     assert.equal(checkFit(tee, { chest: 90, preference: 'baggy' }).outcome, 'likely');
   });
 });
+
+describe('fitted tops', () => {
+  const corset = { category: 'top', pitToPit: 43, waistFlat: 34, stretch: 'none' };
+  it('checks the waist of a top when the seller measured it', () => {
+    const r = checkFit(corset, { chest: 84, waist: 72, preference: 'fitted' });
+    assert.equal(r.dimensions.length, 2);
+    assert.equal(r.outcome, 'unlikely'); // waist 68 − 72 = −4
+  });
+  it('does not ask for a waist the seller did not measure', () => {
+    assert.deepEqual(checkFit({ category: 'top', pitToPit: 51 }, { chest: 92 }).missing, []);
+  });
+});

@@ -43,7 +43,7 @@ const ADJUSTS = { wrap: ['chest', 'waist'], elastic: ['waist'], drawstring: ['wa
 
 /** Which body dimensions matter for each category, and which flat measurement maps to them. */
 const DIMENSIONS = {
-  top: [['chest', 'pitToPit']],
+  top: [['chest', 'pitToPit'], ['waist', 'waistFlat']], // waist only when measured: corsets, fitted tops
   jacket: [['chest', 'pitToPit']],
   dress: [['chest', 'pitToPit'], ['waist', 'waistFlat'], ['hips', 'hipsFlat']],
   trousers: [['waist', 'waistFlat'], ['hips', 'hipsFlat']],
@@ -102,8 +102,8 @@ export function checkFit(garment, body) {
         wontClose: effective === 'too tight',
       };
     });
-  // Parts the garment was measured at but the shopper hasn't given, or the reverse.
-  const missing = wanted.filter(([part, flat]) => garment[flat] > 0 !== body[part] > 0).map(([part]) => part);
+  // Parts the seller measured that the shopper hasn't given yet.
+  const missing = wanted.filter(([part, flat]) => garment[flat] > 0 && !(body[part] > 0)).map(([part]) => part);
 
   const length = lengthNote(garment.category, garment.length, body.height);
   if (!dimensions.length) {
