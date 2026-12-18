@@ -106,6 +106,21 @@ describe('catalog', () => {
     assert.doesNotMatch(JSON.stringify(body), /918273645|sellerKeyHash|keyVersion/);
   });
 
+  it('keeps serving when topping up the demo shop fails', async () => {
+    const broken = { ...seed, shop: { ...seed.shop, handle: 'broken-demo' }, items: [{ id: 'bad1', photo: 'x.jpg', title: 'No category' }] };
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args.join(' '));
+    try {
+      build({ app: { seed: broken } });
+      assert.equal((await call('health')).status, 200);
+      assert.equal((await call('openapi.json')).status, 200);
+      assert.match(errors.join('\n'), /seeding failed/);
+    } finally {
+      console.error = original;
+    }
+  });
+
   it('removes a piece together with its stats', async () => {
     const { auth } = await openShop();
     const { id } = (await listPiece(auth)).body.item;

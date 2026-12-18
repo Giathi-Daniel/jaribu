@@ -16,23 +16,29 @@ if (!API || !SITE) throw new Error('Set API_URL and SITE_URL');
 
 const DEVICE = `smoke_${Date.now().toString(36)}_device`;
 let failures = 0;
+let last = null; // the most recent API response, shown when a check fails
 
 async function check(name, fn) {
+  last = null;
   try {
     await fn();
     console.log(`  ✓ ${name}`);
   } catch (error) {
     failures++;
-    console.log(`  ✗ ${name}\n      ${error.message.split('\n')[0]}`);
+    const said = last ? `\n      API said: HTTP ${last.status} ${last.text.replace(/\s+/g, ' ').slice(0, 300)}` : '';
+    console.log(`  ✗ ${name}\n      ${error.message.split('\n')[0]}${said}`);
   }
 }
 
-const call = (path, { method = 'GET', headers = {}, json, body } = {}) =>
-  fetch(`${API}/api/${path}`, {
+async function call(path, { method = 'GET', headers = {}, json, body } = {}) {
+  const res = await fetch(`${API}/api/${path}`, {
     method,
     headers: { origin: SITE_ORIGIN, 'x-device-id': DEVICE, ...(json ? { 'content-type': 'application/json' } : {}), ...headers },
     body: json ? JSON.stringify(json) : body,
   });
+  last = { status: res.status, text: await res.clone().text().catch(() => '') };
+  return res;
+}
 
 const jsonOf = async (res) => ({ status: res.status, headers: res.headers, body: await res.json().catch(() => null) });
 
@@ -51,16 +57,20 @@ await check('home page serves the app shell with a strict CSP', async () => {
 for (const page of ['shop/', 'item/', 'studio/']) {
   await check(`${page} exists`, async () => assert.equal((await fetch(`${SITE}/${page}`)).status, 200));
 }
+const { seed } = await import('../seed/catalog.js');
 await check('demo shop photos are served', async () => {
-  const res = await fetch(`${SITE}/seed/faded-tee.jpg`);
+  const res = await fetch(`${SITE}/seed/${seed.items[0].photo}`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /image\/jpeg/);
 });
 
 // ------------------------------------------------------------------ API: happy path
 console.log('\nAPI');
-const health = await jsonOf(await call('health'));
-await check('health is ok', async () => assert.equal(health.body?.ok, true));
+let health;
+await check('health is ok', async () => {
+  health = await jsonOf(await call('health'));
+  assert.equal(health.body?.ok, true);
+});
 const ACCESS = process.env.SMOKE_ACCESS_CODE ? { 'x-access-code': process.env.SMOKE_ACCESS_CODE } : {};
 if (health.body?.access === 'code') {
   await check('generation without a code is refused', async () => {
