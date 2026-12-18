@@ -50,11 +50,11 @@ function suggestions() {
   return state.shopItems.filter((i) => !inLook.has(i.id) && i.status === 'available' && wanted.has(i.category) && !usedCategories.has(i.category)).slice(0, 6);
 }
 
-/** Same kind of piece from this shop that fits the shopper better. Worked out on the phone. */
+/** Same kind and cut of piece from this shop that fits the shopper better. Worked out on the phone. */
 function betterFits(fit) {
   if (!state.body || !fit || fit.outcome === 'likely' || fit.outcome === 'unknown') return [];
   return state.shopItems
-    .filter((i) => i.status === 'available' && i.category === state.item.category)
+    .filter((i) => i.status === 'available' && i.category === state.item.category && i.audience === state.item.audience)
     .map((i) => ({ piece: i, fit: checkFit(i, state.body) }))
     .filter((x) => OUTCOME_RANK[x.fit.outcome] < OUTCOME_RANK[fit.outcome])
     .sort((a, b) => OUTCOME_RANK[a.fit.outcome] - OUTCOME_RANK[b.fit.outcome])

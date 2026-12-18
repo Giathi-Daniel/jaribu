@@ -27,6 +27,14 @@ describe('demo shop seeding', () => {
     assert.equal(await catalog.getItem('oldpiece01'), null);
   });
 
+  it('keeps the demo shop number in step with config', async () => {
+    const catalog = createCatalog({ store: createMemoryStore() });
+    await catalog.ensureSeed(v1, null);
+    await catalog.ensureSeed({ ...v1, shop: { ...v1.shop, whatsapp: '0712345678' } }, null);
+    assert.equal((await catalog.getShop('demo-shop')).whatsapp, '254712345678');
+    assert.deepEqual(await ids(catalog), ['oldpiece01']); // pieces untouched
+  });
+
   it('ships a live seed whose every piece validates and has a photo', async () => {
     const { readFile } = await import('node:fs/promises');
     const catalog = createCatalog({ store: createMemoryStore() });
