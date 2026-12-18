@@ -4,10 +4,10 @@ import { beforeEach, describe, it } from 'node:test';
 import { createApp } from '../lib/app.js';
 import { createDemoClothsy } from '../lib/clothsy.js';
 import { createMemoryStore } from '../lib/store/memory.js';
-import { seed } from '../seed/catalog.js';
+import { seed } from './fixtures/seed.js';
 import { readPublicImage } from '../server/node.js';
 
-const JPEG = new Uint8Array(await readFile(new URL('../public/seed/faded-tee.jpg', import.meta.url)));
+const JPEG = new Uint8Array(await readFile(new URL('./fixtures/garment.jpg', import.meta.url)));
 const LIMITS = {
   tryonsPerDeviceHour: 2,
   tryonsPerDeviceDay: 10,
@@ -36,7 +36,8 @@ const build = (overrides = {}) => {
     clothsy,
     limits: { ...LIMITS, ...overrides.limits },
     seed,
-    readStatic: readPublicImage,
+    // The fixture's placeholder photos aren't shipped; every seeded path serves one test garment.
+    readStatic: async (path) => (path.startsWith('/seed/') ? { bytes: JPEG, type: 'image/jpeg' } : readPublicImage(path)),
     demoSellerKey: DEMO_KEY,
     tokenSecret: 'test-secret',
     allowedOrigins: ['https://shop.example'],
@@ -98,11 +99,11 @@ describe('catalog', () => {
   });
 
   it("doesn't expose platform internals to sellers (response filtering)", async () => {
-    build({ clothsy: Object.assign(createDemoClothsy({ delayMs: 0 }), { demo: false, account: { credits: async () => 77 } }) });
+    build({ clothsy: Object.assign(createDemoClothsy({ delayMs: 0 }), { demo: false, account: { credits: async () => 918273645 } }) });
     const { auth } = await openShop();
     const { body } = await call('studio', { headers: auth });
     assert.equal(body.credits, undefined);
-    assert.doesNotMatch(JSON.stringify(body), /77|sellerKeyHash|keyVersion/);
+    assert.doesNotMatch(JSON.stringify(body), /918273645|sellerKeyHash|keyVersion/);
   });
 
   it('removes a piece together with its stats', async () => {
@@ -152,7 +153,7 @@ describe('catalog', () => {
   it('blocks path traversal when reading shipped images', async () => {
     assert.equal(await readPublicImage('../package.json'), null);
     assert.equal(await readPublicImage('/../public-evil/x.jpg'), null, 'sibling folder with the same prefix');
-    assert.ok(await readPublicImage('/seed/faded-tee.jpg'));
+    assert.ok(await readPublicImage('/seed/beige-waffle-sweater.jpg'));
   });
 });
 
