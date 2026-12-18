@@ -68,7 +68,7 @@ jobs:
       - name: Upload secrets
         run: |
           node -e '
-            const names = ["TOKEN_SECRET", "KV_REST_API_URL", "KV_REST_API_TOKEN", "CLOTHSY_API_KEY", "DEMO_SELLER_KEY", "ACCESS_CODES", "DEMO_WHATSAPP"];
+            const names = ["TOKEN_SECRET", "KV_REST_API_URL", "KV_REST_API_TOKEN", "CLOTHSY_API_KEY", "DEMO_SELLER_KEY", "ACCESS_CODES"];
             const missing = names.slice(0, 3).filter((n) => !process.env[n]);
             if (missing.length) { console.error(`Missing repository secrets: ${missing.join(", ")}`); process.exit(1); }
             if (process.env.TOKEN_SECRET.length < 32) { console.error("TOKEN_SECRET must be at least 32 characters"); process.exit(1); }
@@ -87,7 +87,6 @@ jobs:
           CLOTHSY_API_KEY: ${{ secrets.CLOTHSY_API_KEY }}
           DEMO_SELLER_KEY: ${{ secrets.DEMO_SELLER_KEY }}
           ACCESS_CODES: ${{ secrets.ACCESS_CODES }}
-          DEMO_WHATSAPP: ${{ secrets.DEMO_WHATSAPP }}
           WRANGLER_SEND_METRICS: 'false'
 
   site:
