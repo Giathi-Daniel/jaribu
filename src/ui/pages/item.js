@@ -111,7 +111,6 @@ function sizeCard() {
   return h('details', { class: 'panel panel--row' },
     h('summary', {}, 'Size and fabric'),
     h('p', { class: `size-note${item.size?.drift ? ' size-note--warn' : ''}` }, item.size.note),
-    h('p', { class: 'hint' }, 'Measured flat by the seller.'),
     h('dl', { class: 'measures' },
       measurements.map(([k, label]) => h('div', {}, h('dt', {}, label), h('dd', {}, `${item[k]} cm`))),
       fabric.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))),
@@ -134,7 +133,7 @@ function fitCard() {
           h('button', { type: 'button', class: 'linkish', onClick: () => bodyForm.open() }, 'Edit measurements'),
         ]
       : [
-          h('p', { class: 'muted' }, 'Add your measurements once to see if pieces will fit. They stay on your phone.'),
+          h('p', { class: 'muted' }, 'Add your size to check the fit.'),
           h('button', { type: 'button', class: 'btn btn--ghost btn--block', onClick: () => bodyForm.open() }, 'Add my measurements'),
         ],
   );
@@ -144,7 +143,7 @@ function alternatives(fit) {
   const options = betterFits(fit);
   if (!options.length) return null;
   return h('div', { class: 'alts' },
-    h('h3', {}, state.result ? 'Looks good. These fit you better' : 'These fit you better'),
+    h('h3', {}, 'Fits you better'),
     h('div', { class: 'rail', role: 'list' },
       options.map(({ piece, fit: f }) =>
         h('a', { class: 'rail__item', role: 'listitem', href: href.item(piece.id) },

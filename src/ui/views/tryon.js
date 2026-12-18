@@ -61,9 +61,9 @@ export function createTryOn({ item, onResult }) {
         photo ? h('label', { for: 'tryon-photo', class: 'linkish' }, 'Use a different photo') : null,
         error ? h('p', { class: 'alert', role: 'alert' }, error.message, error.tip ? h('span', { class: 'alert__tip' }, error.tip) : null) : null,
         check('adult', "I'm 18+ and this is me."),
-        check('consent', 'Use this photo to create my preview.'),
+        check('consent', 'Use this photo for my preview.'),
         submit,
-        h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Your photo is only used for this preview. Jaribu does not keep it.'),
+        h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Jaribu doesn\'t keep your photo.'),
       ),
     );
   }
@@ -79,11 +79,9 @@ export function createTryOn({ item, onResult }) {
         run();
       },
     },
-      h('p', {}, 'Live try-on is open to invited testers while Jaribu is in pilot.'),
       error.code === 'ACCESS_DENIED' ? h('p', { class: 'alert', role: 'alert' }, error.message) : null,
       h('label', { class: 'field' }, 'Access code', input),
       h('button', { type: 'submit', class: 'btn btn--primary btn--block' }, 'Continue'),
-      h('p', { class: 'fineprint' }, 'You can still check the fit with your measurements without a code.'),
     );
     mount(dialog, header('Access code'), form);
     input.focus();

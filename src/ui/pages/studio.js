@@ -29,7 +29,7 @@ async function copy(text, button) {
 function welcome(error) {
   const create = h('form', { class: 'panel form', novalidate: true },
     h('h2', {}, 'Open your shop'),
-    h('p', { class: 'muted' }, 'Free. No password: you get a seller key instead.'),
+    h('p', { class: 'muted' }, 'Free. No password needed.'),
     h('label', { class: 'field' }, h('span', {}, 'Shop name'), h('input', { name: 'name', class: 'input', maxlength: 40, required: true, placeholder: 'e.g. Mama Njeri Thrift' })),
     h('label', { class: 'field' }, h('span', {}, 'Shop link'), h('span', { class: 'unit unit--prefix' }, h('span', {}, 'shop/'), h('input', { name: 'handle', maxlength: 30, required: true, pattern: '[a-z0-9-]{3,30}' }))),
     h('label', { class: 'field' }, h('span', {}, 'WhatsApp number', h('small', {}, ' · buyers reserve here')), h('input', { name: 'whatsapp', class: 'input', type: 'tel', inputmode: 'tel', required: true, placeholder: '+254 7XX XXX XXX' })),
@@ -78,7 +78,7 @@ function welcome(error) {
     h('section', { class: 'shophead' },
       h('p', { class: 'eyebrow' }, 'Seller studio'),
       h('h1', {}, 'Sell thrift people can try on.'),
-      h('p', { class: 'lead' }, 'List a piece in a minute. Buyers can try it on, check the real size and reserve it on WhatsApp.'),
+      h('p', { class: 'lead' }, 'List a piece in a minute.'),
     ),
     h('div', { class: 'studio-grid' }, create, login),
   );
@@ -90,7 +90,7 @@ function keyBanner() {
   const remember = h('input', { type: 'checkbox' });
   return h('section', { class: 'panel panel--key' },
     h('h2', {}, icon('lock'), 'Save your seller key'),
-    h('p', {}, 'You need it to sign in. It is shown only once.'),
+    h('p', {}, 'Shown once. You need it to sign in.'),
     h('div', { class: 'keybox' }, h('code', {}, state.newKey), h('button', { type: 'button', class: 'btn btn--ghost', 'aria-label': 'Copy seller key', onClick: (e) => copy(state.newKey, e.currentTarget) }, 'Copy')),
     h('label', { class: 'check' }, remember, h('span', {}, 'Also remember it on this device')),
     h('button', { type: 'button', class: 'btn btn--primary', onClick: () => { rememberKey(state.newKey, remember.checked); state.newKey = null; render(); } }, "I've saved it"),
@@ -148,7 +148,7 @@ async function remove(item) {
 }
 
 async function rotateKey() {
-  if (!window.confirm('Make a new seller key? Your current key will stop working everywhere, immediately.')) return;
+  if (!window.confirm('Make a new key? The current one stops working.')) return;
   try {
     const res = await sellerApi('studio/key', { method: 'POST' });
     rememberKey(res.sellerKey, false);
@@ -221,10 +221,10 @@ function modelPanel() {
   const until = modelPhoto.ready ? new Date(modelPhoto.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
   return h('section', { class: 'panel', 'aria-labelledby': 'model-title' },
     h('h2', { id: 'model-title' }, 'Model shots'),
-    h('p', { class: 'hint' }, 'Turn any flat-lay into a photo of the piece being worn, using one photo of yourself.'),
+    h('p', { class: 'hint' }, 'Show your pieces worn, from one photo of you.'),
     modelPhoto.ready ? h('p', { class: 'notice notice--inline' }, `Model photo ready until ${until}.`) : null,
     form,
-    h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Your photo is kept by the try-on provider for 24 hours only, not by Jaribu.'),
+    h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Kept by the try-on provider for 24 hours, not by Jaribu.'),
   );
 }
 
@@ -277,7 +277,7 @@ function render() {
     ),
     h('section', { class: 'panel panel--quiet' },
       h('h2', {}, 'Security'),
-      h('p', { class: 'muted' }, 'If someone else gets your key, make a new one. The old key stops working immediately.'),
+      h('p', { class: 'muted' }, 'Key leaked? Make a new one.'),
       h('div', { class: 'row row--start' },
         h('button', { type: 'button', class: 'btn btn--ghost', onClick: rotateKey }, 'Make a new key'),
         h('button', { type: 'button', class: 'btn btn--text', onClick: () => { signOut(); state.studio = null; welcome(); } }, 'Sign out'),
