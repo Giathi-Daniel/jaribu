@@ -19,8 +19,8 @@ export function renderChrome({ back } = {}) {
   if (footer) {
     mount(
       footer,
-      h('p', {}, h('strong', {}, 'jaribu'), ' (Swahili for “try”): a try-on storefront for secondhand fashion.'),
-      h('p', { class: 'muted' }, 'Try-on previews are AI-generated and may differ from the real piece.'),
+      h('p', {}, h('strong', {}, 'jaribu'), ' · Swahili for “try”'),
+      h('p', { class: 'muted' }, 'Try-on previews are AI-generated.'),
     );
   }
 }
