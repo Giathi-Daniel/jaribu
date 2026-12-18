@@ -1,5 +1,6 @@
 import { accessCode, api } from '../lib/api.js';
 import { h, icon, mount } from '../lib/dom.js';
+import { BASE } from '../lib/links.js';
 import { preparePhoto } from '../lib/photo.js';
 import { followTryOn } from '../lib/tryon-client.js';
 
@@ -12,6 +13,22 @@ export function createTryOn({ item, onResult }) {
   document.body.append(dialog);
   let photo = null;
   let agree = { adult: false, consent: false };
+  let sample = false; // the AI-generated sample model: no real person, so no consent needed
+
+  async function useSample() {
+    try {
+      const res = await fetch(`${BASE}samples/model.jpg`);
+      if (!res.ok) throw new Error('The sample photo could not be loaded.');
+      const blob = await res.blob();
+      if (photo) URL.revokeObjectURL(photo.previewUrl);
+      photo = await preparePhoto(new File([blob], 'sample.jpg', { type: blob.type }));
+      sample = true;
+      agree = { adult: true, consent: true };
+      choose();
+    } catch (err) {
+      choose({ message: err.message });
+    }
+  }
 
   const close = () => dialog.close();
   dialog.addEventListener('click', (e) => e.target === dialog && close()); // tap backdrop to close
@@ -36,6 +53,8 @@ export function createTryOn({ item, onResult }) {
         try {
           if (photo) URL.revokeObjectURL(photo.previewUrl);
           photo = await preparePhoto(file);
+          if (sample) agree = { adult: false, consent: false }; // a real photo needs its own consent
+          sample = false;
           choose();
         } catch (err) {
           photo = null;
@@ -58,10 +77,14 @@ export function createTryOn({ item, onResult }) {
             : h('span', { class: 'dropzone__cta' }, icon('camera', { size: 28 }), h('strong', {}, 'Add a photo of you'), h('span', { class: 'muted' }, 'Full length, good light')),
         ),
         fileInput,
-        photo ? h('label', { for: 'tryon-photo', class: 'linkish' }, 'Use a different photo') : null,
+        h('div', { class: 'row--start' },
+          photo ? h('label', { for: 'tryon-photo', class: 'linkish' }, sample ? 'Use my own photo' : 'Use a different photo') : null,
+          sample ? null : h('button', { type: 'button', class: 'linkish', onClick: useSample }, 'Try a sample model'),
+        ),
+        sample ? h('p', { class: 'fineprint' }, 'Sample model, AI-generated.') : null,
         error ? h('p', { class: 'alert', role: 'alert' }, error.message, error.tip ? h('span', { class: 'alert__tip' }, error.tip) : null) : null,
-        check('adult', "I'm 18+ and this is me."),
-        check('consent', 'Use this photo for my preview.'),
+        sample ? null : check('adult', "I'm 18+ and this is me."),
+        sample ? null : check('consent', 'Use this photo for my preview.'),
         submit,
         h('p', { class: 'fineprint' }, icon('lock', { size: 14 }), 'Jaribu doesn\'t keep your photo.'),
       ),

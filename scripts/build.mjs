@@ -21,7 +21,7 @@ if (api && !/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(
 
 const pages = JSON.parse(await readFile(`${root}src/ui/pages.json`, 'utf8'));
 const { version } = JSON.parse(await readFile(`${root}package.json`, 'utf8'));
-const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap';
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap';
 
 const csp = [
   "default-src 'self'",

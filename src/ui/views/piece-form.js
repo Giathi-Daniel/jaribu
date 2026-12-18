@@ -30,12 +30,12 @@ function measureGuide(category) {
     ? 'M60 20 H140 L150 140 H112 L100 70 L88 140 H50 Z'
     : 'M70 20 L90 14 Q100 26 110 14 L130 20 L170 54 L152 72 L136 60 V146 H64 V60 L48 72 L30 54 Z';
   const lines = lower ? [['M60 28 H140', 'Waist'], ['M56 58 H144', 'Hips']] : [['M64 64 H136', 'Pit to pit']];
-  const parts = [`<path d="${body}" fill="#efe4d1" stroke="#8a7a62" stroke-width="2"/>`];
+  const parts = [`<path d="${body}" fill="#f5f5f4" stroke="#6b6b6b" stroke-width="2"/>`];
   for (const [d, label] of lines) {
     const y = Number(d.split(' ')[1]);
-    parts.push(`<path d="${d}" stroke="#ff5a36" stroke-width="3" stroke-dasharray="6 4"/><text x="100" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#d9401f">${label}</text>`);
+    parts.push(`<path d="${d}" stroke="#0f0f0f" stroke-width="2.5" stroke-dasharray="6 4"/><text x="100" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="#0f0f0f">${label}</text>`);
   }
-  parts.push(`<path d="M${lower ? 158 : 178} 20 V${lower ? 140 : 146}" stroke="#17140f" stroke-width="2" stroke-dasharray="4 4"/><text x="${lower ? 166 : 186}" y="86" font-size="11" font-weight="700" fill="#17140f" transform="rotate(90 ${lower ? 166 : 186} 86)">Length</text>`);
+  parts.push(`<path d="M${lower ? 158 : 178} 20 V${lower ? 140 : 146}" stroke="#6b6b6b" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${lower ? 166 : 186}" y="86" font-size="11" font-weight="600" fill="#404040" transform="rotate(90 ${lower ? 166 : 186} 86)">Length</text>`);
   svg.innerHTML = parts.join(''); // static markup only: no user input reaches this string
   return svg;
 }
