@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, it } from 'node:test';
 import { createApp } from '../lib/app.js';
+import { ClothsyError } from 'clothsy-ai';
 import { createDemoClothsy } from '../lib/clothsy.js';
 import { createMemoryStore } from '../lib/store/memory.js';
 import { seed } from './fixtures/seed.js';
@@ -397,6 +398,30 @@ describe('access codes', () => {
     assert.equal((await tryOn({}, { 'x-access-code': CODE })).status, 202);
     assert.equal((await tryOn(other, { 'x-access-code': CODE })).status, 202);
     assert.equal((await tryOn({ itemId: 'creamknit1' }, { 'x-access-code': CODE })).status, 429);
+  });
+
+  it('lets invited testers past the per-device caps, still within the code cap', async () => {
+    build({ app: { accessCodes: `judges:${CODE}` }, limits: { generationsPerCodeDay: 10 } });
+    for (const itemId of ['fadedtee01', 'denimjkt90', 'creamknit1']) {
+      const res = await tryOn({ itemId }, { 'x-access-code': CODE });
+      assert.equal(res.status, 202, JSON.stringify(res.body));
+    }
+  });
+
+  it('keeps the per-device caps for the public when no codes are set', async () => {
+    const statuses = [];
+    for (const itemId of ['fadedtee01', 'denimjkt90', 'creamknit1']) statuses.push((await tryOn({ itemId })).status);
+    assert.deepEqual(statuses, [202, 202, 429]);
+  });
+
+  it('tells the buyer when Clothsy refuses the piece itself', async () => {
+    const base = createDemoClothsy({ delayMs: 0 });
+    const refusing = { ...base, tryons: { ...base.tryons, create: async () => { throw new ClothsyError('garment not supported', { code: 'GARMENT_NOT_SUPPORTED', status: 422 }); } } };
+    build({ clothsy: refusing });
+    const res = await tryOn();
+    assert.equal(res.status, 422, JSON.stringify(res.body));
+    assert.equal(res.body.code, 'PIECE_REFUSED');
+    assert.match(res.body.error ?? res.body.message, /can't be tried on/);
   });
 
   it('throttles guessing per IP', async () => {

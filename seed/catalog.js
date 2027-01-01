@@ -4,7 +4,7 @@
  * then swaps its seeded pieces for these and leaves anything a seller added alone.
  */
 export const seed = {
-  version: 3,
+  version: 4,
   shop: {
     handle: 'kona-thrift',
     name: 'Kona Thrift',
@@ -27,22 +27,6 @@ export const seed = {
       condition: 'good',
       material: 'Cotton denim with elastane',
       stretch: 'some',
-    },
-    {
-      id: 'corsettop01',
-      photo: 'floral-corset-top.jpg',
-      title: 'Blue floral corset top',
-      category: 'top',
-      audience: 'womens',
-      priceKES: 1200,
-      labelSystem: 'UK',
-      labelSize: '10',
-      pitToPit: 43,
-      waistFlat: 34,
-      length: 40,
-      condition: 'like new',
-      material: 'Polyester blend, mesh, boning',
-      stretch: 'none',
     },
     {
       id: 'wafflesw01',
