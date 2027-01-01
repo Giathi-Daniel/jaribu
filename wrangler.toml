@@ -11,6 +11,8 @@ workers_dev = true
 JARIBU_ENV = "production"
 # Cloudflare sets cf-connecting-ip at the edge; clients cannot forge it.
 IP_HEADER = "cf-connecting-ip"
+# Daily try-ons per access code. Raised from the default 15 for demo recording.
+GENERATIONS_PER_CODE_DAY = "30"
 # PUBLIC_SITE_URL, ALLOWED_ORIGINS, PUBLIC_API_URL and DEMO_WHATSAPP are passed with --var on deploy.
 
 [observability]
