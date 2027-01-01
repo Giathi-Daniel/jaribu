@@ -4,7 +4,7 @@
  * then swaps its seeded pieces for these and leaves anything a seller added alone.
  */
 export const seed = {
-  version: 2,
+  version: 3,
   shop: {
     handle: 'kona-thrift',
     name: 'Kona Thrift',
