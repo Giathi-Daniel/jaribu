@@ -4,7 +4,7 @@
  * then swaps its seeded pieces for these and leaves anything a seller added alone.
  */
 export const seed = {
-  version: 4,
+  version: 5,
   shop: {
     handle: 'kona-thrift',
     name: 'Kona Thrift',
@@ -27,6 +27,20 @@ export const seed = {
       condition: 'good',
       material: 'Cotton denim with elastane',
       stretch: 'some',
+    },
+    {
+      id: 'sageblouse1',
+      photo: 'sage-button-blouse.jpg',
+      title: 'Sage green button-up blouse',
+      category: 'top',
+      audience: 'womens',
+      priceKES: 1000,
+      labelSystem: 'UK',
+      labelSize: '10',
+      pitToPit: 50,
+      length: 64,
+      condition: 'like new',
+      stretch: 'none',
     },
     {
       id: 'wafflesw01',
